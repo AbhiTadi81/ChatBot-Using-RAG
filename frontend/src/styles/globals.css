@@ -1,0 +1,108 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    background-color: #EEF7FC;
+    color: #1E293B;
+  }
+}
+
+/* Custom Highlight Pill directly mirroring Stitch design */
+.highlight-pill {
+  background-color: #C8F7A6;
+  border-radius: 9999px;
+  padding: 0.1em 0.55em 0.18em 0.45em;
+  display: inline-block;
+  line-height: 0.95;
+  transform: translateY(2px);
+}
+
+/* Subtle pulse animation for status badges */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.85); }
+}
+.status-pulse {
+  animation: pulse-dot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Typewriter cursor blinking */
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+.typewriter-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.15em;
+  background-color: #2D32FA;
+  vertical-align: text-bottom;
+  margin-left: 2px;
+  animation: blink 0.8s infinite;
+}
+
+/* Shimmer bar animation */
+@keyframes gemini-aurora {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+.gemini-gradient-bar {
+  background: linear-gradient(90deg, #2D32FA, #60A5FA, #C8F7A6, #A855F7, #2D32FA);
+  background-size: 300% 300%;
+  animation: gemini-aurora 2.5s ease infinite;
+}
+
+/* Token streaming animation */
+.stream-word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(3px);
+  animation: streamWordIn 0.22s ease forwards;
+}
+@keyframes streamWordIn {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Chat bubble smooth entry */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.animate-fadeInUp {
+  animation: fadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Clean Ice-Blue Light Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #EEF7FC;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2D32FA;
+}

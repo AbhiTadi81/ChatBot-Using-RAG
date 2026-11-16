@@ -1,0 +1,301 @@
+import React, { useState, useRef } from 'react';
+import { useChat } from '../../hooks/useChat';
+import { formatBytes } from '../../utils/formatters';
+import {
+  UploadCloud,
+  FileText,
+  X,
+  Trash2,
+  CheckCircle2,
+  Loader2,
+  AlertCircle,
+  Layers,
+  Check
+} from 'lucide-react';
+
+const DocumentUploadModal = ({ isOpen, onClose }) => {
+  const {
+    documents,
+    uploadDocument,
+    removeDocument,
+    selectedDocumentIds,
+    setSelectedDocumentIds
+  } = useChat();
+
+  const [dragOver, setDragOver] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadStage, setUploadStage] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [error, setError] = useState('');
+  const fileInputRef = useRef(null);
+
+  if (!isOpen) return null;
+
+  const handleFileDrop = (e) => {
+    e.preventDefault();
+    setDragOver(false);
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+      processSelectedFile(files[0]);
+    }
+  };
+
+  const handleFileInput = (e) => {
+    const files = e.target.files;
+    if (files && files.length > 0) {
+      processSelectedFile(files[0]);
+    }
+  };
+
+  const processSelectedFile = async (file) => {
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      setError('Only PDF documents are supported at this time.');
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      setError('File size exceeds the 25 MB limit.');
+      return;
+    }
+
+    setError('');
+    setUploading(true);
+    setUploadProgress(10);
+    setUploadStage('Uploading document to gateway...');
+
+    try {
+      const progressTracker = (pct) => {
+        setUploadProgress(Math.min(pct, 45));
+      };
+
+      setTimeout(() => {
+        setUploadStage('Parsing text and semantic chunking (500 tokens)...');
+        setUploadProgress(60);
+      }, 700);
+
+      setTimeout(() => {
+        setUploadStage('Generating 1024-dim embeddings & indexing in Pinecone...');
+        setUploadProgress(85);
+      }, 1600);
+
+      const res = await uploadDocument(file, progressTracker);
+      if (res.success) {
+        setUploadProgress(100);
+        setUploadStage('Ready! Document indexed.');
+        setTimeout(() => {
+          setUploading(false);
+          setUploadProgress(0);
+          setUploadStage('');
+        }, 1200);
+      } else {
+        setError(res.message || 'Upload processing failed.');
+        setUploading(false);
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Error processing document.');
+      setUploading(false);
+    }
+  };
+
+  const toggleSelectDoc = (id) => {
+    if (selectedDocumentIds.includes(id)) {
+      setSelectedDocumentIds(selectedDocumentIds.filter((docId) => docId !== id));
+    } else {
+      setSelectedDocumentIds([...selectedDocumentIds, id]);
+    }
+  };
+
+  const selectAll = () => {
+    setSelectedDocumentIds(documents.map((d) => d._id));
+  };
+
+  const deselectAll = () => {
+    setSelectedDocumentIds([]);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fadeInUp">
+      <div className="w-full max-w-2xl bg-white border border-brand-iceBorder rounded-[32px] shadow-floating flex flex-col max-h-[90vh] overflow-hidden">
+        {/* Modal Header */}
+        <div className="p-6 border-b border-brand-iceBorder flex items-center justify-between bg-brand-ice/20">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-brand-blue flex items-center justify-center text-white shadow-md shadow-brand-blue/20">
+              <Layers className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-slate-900">Knowledge Base & Ingestion</h3>
+              <p className="text-xs text-slate-500">
+                Upload PDFs to chunk, embed, and index into Pinecone for RAG queries
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Modal Body */}
+        <div className="p-6 overflow-y-auto space-y-6 flex-1">
+          {error && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 font-medium">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-500" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Drag & Drop Upload Zone */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={handleFileDrop}
+            onClick={() => !uploading && fileInputRef.current?.click()}
+            className={`border-2 border-dashed rounded-3xl p-8 text-center cursor-pointer transition-all ${
+              dragOver
+                ? 'border-brand-blue bg-blue-50 scale-[1.01]'
+                : 'border-brand-iceBorder bg-brand-ice/40 hover:border-brand-blue hover:bg-white'
+            } ${uploading ? 'pointer-events-none opacity-80' : ''}`}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              onChange={handleFileInput}
+              className="hidden"
+            />
+
+            <div className="w-14 h-14 rounded-2xl bg-brand-blue/10 border border-brand-blue/20 flex items-center justify-center mx-auto mb-4 text-brand-blue">
+              {uploading ? (
+                <Loader2 className="w-7 h-7 animate-spin" />
+              ) : (
+                <UploadCloud className="w-7 h-7" />
+              )}
+            </div>
+
+            {uploading ? (
+              <div className="space-y-3 max-w-sm mx-auto">
+                <div className="text-sm font-bold text-slate-800">{uploadStage}</div>
+                <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-brand-blue transition-all duration-300"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+                <div className="text-xs font-semibold text-brand-blue">{uploadProgress}% complete</div>
+              </div>
+            ) : (
+              <div>
+                <p className="text-sm font-bold text-slate-900 mb-1">
+                  Click to select or drag and drop a PDF file
+                </p>
+                <p className="text-xs text-slate-500">
+                  Maximum file size 25 MB &bull; High accuracy semantic parsing
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Uploaded Documents List */}
+          <div>
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                Indexed Documents ({documents.length})
+              </span>
+              {documents.length > 0 && (
+                <div className="flex items-center gap-3 text-xs">
+                  <button onClick={selectAll} className="text-brand-blue hover:underline font-bold">
+                    Select All
+                  </button>
+                  <span className="text-slate-300">|</span>
+                  <button onClick={deselectAll} className="text-slate-500 hover:text-slate-800 font-bold">
+                    Deselect All
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {documents.length === 0 ? (
+              <div className="text-center py-8 rounded-2xl bg-brand-ice/30 border border-brand-iceBorder text-xs text-slate-400">
+                No documents uploaded yet. Upload a PDF above to begin.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {documents.map((doc) => {
+                  const isSelected = selectedDocumentIds.includes(doc._id);
+                  return (
+                    <div
+                      key={doc._id}
+                      onClick={() => toggleSelectDoc(doc._id)}
+                      className={`p-3.5 rounded-2xl border flex items-center justify-between cursor-pointer transition-all ${
+                        isSelected
+                          ? 'bg-blue-50/60 border-brand-blue/50 shadow-2xs'
+                          : 'bg-white border-brand-iceBorder hover:bg-brand-ice/40'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 overflow-hidden">
+                        <div
+                          className={`w-5 h-5 rounded-md flex items-center justify-center border transition-colors ${
+                            isSelected
+                              ? 'bg-brand-blue border-brand-blue text-white'
+                              : 'border-slate-300 bg-white'
+                          }`}
+                        >
+                          {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                        </div>
+                        <FileText className="w-5 h-5 text-rose-500 flex-shrink-0" />
+                        <div className="overflow-hidden">
+                          <h5 className="text-xs font-bold text-slate-900 truncate max-w-sm">
+                            {doc.originalName || doc.filename}
+                          </h5>
+                          <div className="text-[10px] text-slate-500 flex items-center gap-2 mt-0.5">
+                            <span>{formatBytes(doc.fileSize)}</span>
+                            <span>&bull;</span>
+                            <span>{doc.pageCount || 1} pages</span>
+                            <span>&bull;</span>
+                            <span>{doc.chunksCount || 0} chunks</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (window.confirm(`Delete ${doc.originalName || doc.filename}?`)) {
+                            removeDocument(doc._id);
+                          }
+                        }}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                        title="Delete document"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Modal Footer */}
+        <div className="p-5 border-t border-brand-iceBorder bg-brand-ice/20 flex items-center justify-between">
+          <span className="text-xs text-slate-600 font-medium">
+            {selectedDocumentIds.length} document{selectedDocumentIds.length !== 1 ? 's' : ''} selected for context
+          </span>
+          <button
+            onClick={onClose}
+            className="px-6 py-2.5 rounded-full bg-brand-blue hover:bg-brand-blueDark text-white text-xs font-bold shadow-pill transition-colors"
+          >
+            Apply Context
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default DocumentUploadModal;
