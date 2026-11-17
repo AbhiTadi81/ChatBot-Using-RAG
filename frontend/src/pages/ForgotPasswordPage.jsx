@@ -31,7 +31,11 @@ const ForgotPasswordPage = () => {
         setError(res.message || 'Failed to dispatch password reset code.');
       }
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Error requesting reset code.');
+      if (err.response?.status === 404 || err.response?.data?.message?.toLowerCase().includes('user not found')) {
+        setError('User not found. Please check your email.');
+      } else {
+        setError(err.response?.data?.message || err.message || 'Error requesting reset code.');
+      }
     } finally {
       setLoading(false);
     }

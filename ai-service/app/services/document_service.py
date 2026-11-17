@@ -62,4 +62,18 @@ class DocumentService:
             "status": "ready"
         }
 
+    def delete_document(self, document_id: str, namespace: Optional[str] = None) -> int:
+        """Removes vectors and cleans up physical file from upload directory."""
+        # Clean vectors
+        removed = retrieval_service.delete_document(document_id, namespace=namespace)
+
+        # Remove uploaded file if exists
+        for f in self.upload_dir.glob(f"{document_id}_*"):
+            try:
+                f.unlink(missing_ok=True)
+            except Exception as e:
+                logger.warning(f"Could not delete file {f}: {e}")
+
+        return removed
+
 document_service = DocumentService()

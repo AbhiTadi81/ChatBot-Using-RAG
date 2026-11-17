@@ -86,6 +86,13 @@ class DocumentController {
         return sendError(res, 404, 'Document not found');
       }
 
+      // Clean up vector store chunks via AI service
+      try {
+        await aiServiceClient.deleteDocument(document._id.toString(), document.vectorNamespace);
+      } catch (aiErr) {
+        console.warn(`[AI Service Document Delete Warning] ${aiErr.message}`);
+      }
+
       return sendSuccess(res, 200, 'Document deleted successfully');
     } catch (error) {
       next(error);

@@ -21,10 +21,20 @@ class ChatController {
     try {
       const { title = 'New Conversation', documentIds = [] } = req.body;
 
+      // Validate document ownership
+      let validatedDocIds = [];
+      if (documentIds && documentIds.length > 0) {
+        const ownedDocs = await Document.find({
+          _id: { $in: documentIds },
+          userId: req.user._id
+        }).select('_id');
+        validatedDocIds = ownedDocs.map((d) => d._id);
+      }
+
       const conversation = await Conversation.create({
         userId: req.user._id,
         title: title.slice(0, 100),
-        documentIds
+        documentIds: validatedDocIds
       });
 
       return sendSuccess(res, 201, 'Conversation created', conversation);
@@ -103,6 +113,16 @@ class ChatController {
       const { conversationId, message, documentIds = [] } = req.body;
       const userQuery = message.trim();
 
+      // Validate document ownership to prevent cross-user document access
+      let validatedDocIds = [];
+      if (documentIds && documentIds.length > 0) {
+        const ownedDocs = await Document.find({
+          _id: { $in: documentIds },
+          userId: req.user._id
+        }).select('_id');
+        validatedDocIds = ownedDocs.map((d) => d._id.toString());
+      }
+
       // 1. Resolve or create conversation
       let conversation;
       if (conversationId && conversationId !== 'new') {
@@ -118,7 +138,7 @@ class ChatController {
         conversation = await Conversation.create({
           userId: req.user._id,
           title: titleSnippet,
-          documentIds
+          documentIds: validatedDocIds
         });
       }
 
@@ -153,7 +173,7 @@ class ChatController {
       try {
         const stream = await aiServiceClient.streamChat({
           query: userQuery,
-          documentIds,
+          documentIds: validatedDocIds,
           namespace: `user_${req.user._id}`
         });
 

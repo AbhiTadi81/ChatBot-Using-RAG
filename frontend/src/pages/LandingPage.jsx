@@ -207,7 +207,7 @@ const LandingPage = () => {
   };
 
   return (
-    <div className="bg-brand-ice text-slate-800 font-sans antialiased selection:bg-brand-lime selection:text-brand-blue min-h-screen flex flex-col justify-between overflow-x-hidden">
+    <div className="bg-brand-ice text-slate-800 font-sans antialiased selection:bg-brand-blue selection:text-white min-h-screen flex flex-col justify-between overflow-x-hidden">
       {/* BEGIN: SiteNavigation */}
       <header className="w-full sticky top-0 z-50 backdrop-blur-md bg-brand-ice/90 border-b border-brand-iceBorder">
         <div className="max-w-7xl mx-auto px-6 lg:px-12 h-20 flex items-center justify-between">

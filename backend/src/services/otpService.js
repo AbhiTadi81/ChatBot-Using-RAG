@@ -8,7 +8,7 @@ class OTPService {
    * Generates a 4-digit cryptographically secure OTP, hashes it,
    * invalidates existing codes, and persists it.
    */
-  async createOTP(email, purpose) {
+  async createOTP(email, purpose, registrationData = null) {
     const normalizedEmail = email.toLowerCase().trim();
 
     // 1. Check cooldown: Has an OTP been generated in the last X seconds?
@@ -43,10 +43,12 @@ class OTPService {
     // 5. Calculate expiration time (default 5 minutes)
     const expiresAt = new Date(Date.now() + env.OTP_EXPIRY_MINUTES * 60 * 1000);
 
-    await OTP.create({
+    const otpDoc = await OTP.create({
       email: normalizedEmail,
       otpHash,
+      plainCode: env.NODE_ENV === 'development' ? plainOTP : null,
       purpose,
+      registrationData: registrationData || (recentOTP ? recentOTP.registrationData : null),
       expiresAt,
       attempts: 0
     });
@@ -68,13 +70,13 @@ class OTPService {
     }).sort({ createdAt: -1 });
 
     if (!otpDoc) {
-      return { success: false, message: 'No active verification code found or code expired.' };
+      return { success: false, statusCode: 400, message: 'Invalid OTP. Please try again.' };
     }
 
     // Check expiration
     if (new Date() > otpDoc.expiresAt) {
       await OTP.deleteOne({ _id: otpDoc._id });
-      return { success: false, message: 'Verification code has expired. Please request a new code.' };
+      return { success: false, statusCode: 400, message: 'OTP expired. Request a new OTP.' };
     }
 
     // Check attempt limits
@@ -82,7 +84,8 @@ class OTPService {
       await OTP.deleteOne({ _id: otpDoc._id });
       return {
         success: false,
-        message: 'Maximum verification attempts exceeded. Please request a new code.'
+        statusCode: 429,
+        message: 'Maximum verification attempts exceeded. Request a new OTP.'
       };
     }
 
@@ -93,10 +96,10 @@ class OTPService {
     // Compare entered code with stored hash
     const isMatch = await bcrypt.compare(enteredOTP.toString().trim(), otpDoc.otpHash);
     if (!isMatch) {
-      const remainingAttempts = env.MAX_OTP_ATTEMPTS - otpDoc.attempts;
       return {
         success: false,
-        message: `Invalid code. ${remainingAttempts > 0 ? `${remainingAttempts} attempt(s) remaining.` : 'Code invalidated.'}`
+        statusCode: 400,
+        message: 'Invalid OTP. Please try again.'
       };
     }
 
@@ -104,7 +107,7 @@ class OTPService {
     otpDoc.consumedAt = new Date();
     await otpDoc.save();
 
-    return { success: true };
+    return { success: true, otpDoc };
   }
 }
 

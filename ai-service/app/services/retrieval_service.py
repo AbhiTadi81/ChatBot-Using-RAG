@@ -55,8 +55,10 @@ class RetrievalService:
         if not chunks:
             return 0
 
-        # 1. Update local registry
+        # 1. Update local registry with namespace tracking
         for ch in chunks:
+            if namespace:
+                ch["namespace"] = namespace
             self._local_chunks[ch["chunk_id"]] = ch
         self._save_local_store()
 
@@ -81,7 +83,8 @@ class RetrievalService:
                                 "text": ch["text"],
                                 "source": ch.get("source", ""),
                                 "page": int(ch.get("page", 1)),
-                                "document_id": ch.get("document_id", "")
+                                "document_id": ch.get("document_id", ""),
+                                "namespace": namespace or ""
                             }
                         })
                     
@@ -104,12 +107,12 @@ class RetrievalService:
         min_score: float = 0.2
     ) -> List[Dict[str, Any]]:
         """
-        Retrieves top-k relevant chunks for the query with citations.
+        Retrieves top-k relevant chunks for the query with strict user/document isolation.
         """
         query_vector = embedding_service.embed_query(query)
         results = []
 
-        # 1. Try Pinecone search first
+        # 1. Query Pinecone with strict namespace and document_id filtering
         if self.index:
             try:
                 query_kwargs = {
@@ -141,32 +144,10 @@ class RetrievalService:
                             "document_id": meta.get("document_id", ""),
                             "score": round(score, 4)
                         })
-
-                # If no matches found in specific namespace/filter, try querying without namespace/filter
-                if not results and (namespace or document_ids):
-                    fallback_kwargs = {
-                        "vector": query_vector,
-                        "top_k": k * 2,
-                        "include_metadata": True
-                    }
-                    fb_res = self.index.query(**fallback_kwargs)
-                    for match in fb_res.matches:
-                        score = float(match.score) if match.score is not None else 0.0
-                        meta = match.metadata or {}
-                        text = meta.get("text", "")
-                        if text and score >= min_score:
-                            results.append({
-                                "chunk_id": match.id,
-                                "text": text,
-                                "source": meta.get("source", "Unknown Document"),
-                                "page": int(meta.get("page", 1)),
-                                "document_id": meta.get("document_id", ""),
-                                "score": round(score, 4)
-                            })
             except Exception as e:
                 logger.warning(f"Pinecone query encountered an error: {e}. Checking local cache.")
 
-        # 2. Local fallback / supplementary search if Pinecone had no matches
+        # 2. Local fallback / supplementary search with strict ownership checks
         if len(results) < k and self._local_chunks:
             q_arr = np.array(query_vector, dtype=float)
             q_norm = np.linalg.norm(q_arr)
@@ -174,12 +155,16 @@ class RetrievalService:
 
             local_candidates = []
             for c_id, ch in self._local_chunks.items():
-                # Match by document_id or search all if document filter was not strictly matching
+                # Enforce strict namespace isolation if namespace is specified
+                if namespace and ch.get("namespace") and ch.get("namespace") != namespace:
+                    continue
+
+                # Enforce strict document_id filtering if document_ids are provided
                 if document_ids:
                     doc_match = (ch.get("document_id") in document_ids) or any(str(d) in str(ch.get("document_id", "")) for d in document_ids)
-                    if not doc_match and len(self._local_chunks) > len(document_ids):
-                        # Allow fallback if no strict match
-                        pass
+                    if not doc_match:
+                        continue
+
                 # Calculate local semantic similarity
                 ch_vec = np.array(embedding_service.embed_text(ch["text"]), dtype=float)
                 ch_norm = np.linalg.norm(ch_vec)
@@ -214,5 +199,29 @@ class RetrievalService:
         results.sort(key=lambda x: x["score"], reverse=True)
         return results[:k]
 
-retrieval_service = RetrievalService()
+    def delete_document(self, document_id: str, namespace: Optional[str] = None) -> int:
+        """
+        Removes all chunks for document_id from the local registry and Pinecone.
+        """
+        deleted_chunk_ids = []
+        for c_id, ch in list(self._local_chunks.items()):
+            if ch.get("document_id") == document_id or str(document_id) in str(ch.get("document_id", "")):
+                deleted_chunk_ids.append(c_id)
+                del self._local_chunks[c_id]
 
+        if deleted_chunk_ids:
+            self._save_local_store()
+
+        if self.index and deleted_chunk_ids:
+            try:
+                delete_kwargs = {"ids": deleted_chunk_ids}
+                if namespace:
+                    delete_kwargs["namespace"] = namespace
+                self.index.delete(**delete_kwargs)
+                logger.info(f"Deleted {len(deleted_chunk_ids)} vectors from Pinecone for doc {document_id}")
+            except Exception as e:
+                logger.error(f"Pinecone delete failed: {e}")
+
+        return len(deleted_chunk_ids)
+
+retrieval_service = RetrievalService()

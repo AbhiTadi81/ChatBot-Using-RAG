@@ -30,7 +30,8 @@ api.interceptors.response.use(
       if (localStorage.getItem('beyond_token')) {
         localStorage.removeItem('beyond_token');
         localStorage.removeItem('beyond_user');
-        if (window.location.pathname.startsWith('/chat')) {
+        const publicPaths = ['/login', '/register', '/forgot-password', '/reset-password', '/verify-otp', '/'];
+        if (!publicPaths.includes(window.location.pathname)) {
           window.location.href = '/login';
         }
       }

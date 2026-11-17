@@ -15,7 +15,7 @@ module.exports = {
   
   // Mailjet credentials
   MAILJET_API_KEY: process.env.MAILJET_API_KEY || '',
-  MAILJET_SECRET_KEY: process.env.MAILJET_SECRET_KEY || '',
+  MAILJET_SECRET_KEY: process.env.MAILJET_SECRET_KEY || process.env.MAILJET_API_SECRET || '',
   MAILJET_SENDER_EMAIL: process.env.MAILJET_SENDER_EMAIL || 'noreply@beyondintelligence.ai',
   MAILJET_SENDER_NAME: process.env.MAILJET_SENDER_NAME || 'Beyond Intelligence',
   MAILJET_TEMPLATE_ID_VERIFICATION: process.env.MAILJET_TEMPLATE_ID_VERIFICATION || '',

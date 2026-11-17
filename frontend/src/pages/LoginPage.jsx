@@ -51,6 +51,10 @@ const LoginPage = () => {
         });
         return;
       }
+      if (err.response?.status === 401) {
+        setError('Invalid email or password.');
+        return;
+      }
       setError(err.response?.data?.message || err.message || 'Invalid email or password.');
     } finally {
       setLoading(false);

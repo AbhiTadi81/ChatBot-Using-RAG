@@ -51,7 +51,7 @@ const AppLayout = ({ children, title, subtitle, actions }) => {
   };
 
   return (
-    <div className="min-h-screen bg-brand-ice flex text-slate-800 font-sans antialiased selection:bg-brand-lime selection:text-brand-blue">
+    <div className="min-h-screen bg-brand-ice flex text-slate-800 font-sans antialiased selection:bg-brand-blue selection:text-white">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex w-64 bg-white border-r border-brand-iceBorder flex-col justify-between h-screen sticky top-0 z-30">
         <div>

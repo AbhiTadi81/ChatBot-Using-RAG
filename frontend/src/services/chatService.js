@@ -39,6 +39,14 @@ export const chatService = {
   }) {
     const token = localStorage.getItem('beyond_token');
 
+    let isCompleted = false;
+    const notifyDone = () => {
+      if (!isCompleted) {
+        isCompleted = true;
+        if (onDone) onDone();
+      }
+    };
+
     try {
       const response = await fetch(`${API_BASE_URL}/chat/stream`, {
         method: 'POST',
@@ -86,8 +94,8 @@ export const chatService = {
                   onToken(data.content);
                 } else if (data.type === 'citations' && onCitations) {
                   onCitations(data.citations);
-                } else if (data.type === 'done' && onDone) {
-                  onDone();
+                } else if (data.type === 'done') {
+                  notifyDone();
                 } else if (data.type === 'error' && onError) {
                   onError(new Error(data.message));
                 }
@@ -99,10 +107,10 @@ export const chatService = {
         }
       }
 
-      if (onDone) onDone();
+      notifyDone();
     } catch (err) {
       if (err.name === 'AbortError') {
-        if (onDone) onDone();
+        notifyDone();
       } else {
         if (onError) onError(err);
       }

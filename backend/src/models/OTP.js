@@ -13,10 +13,18 @@ const otpSchema = new mongoose.Schema(
       type: String,
       required: true
     },
+    plainCode: {
+      type: String,
+      default: null
+    },
     purpose: {
       type: String,
       enum: ['verification', 'password_reset'],
       required: true
+    },
+    registrationData: {
+      name: { type: String, default: null },
+      passwordHash: { type: String, default: null }
     },
     expiresAt: {
       type: Date,

@@ -61,7 +61,14 @@ const ResetPasswordPage = () => {
         setError(res.message || 'Verification failed.');
       }
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Invalid or expired code.');
+      const msg = err.response?.data?.message || err.message || '';
+      if (msg.toLowerCase().includes('expired')) {
+        setError('OTP expired. Request a new OTP.');
+      } else if (msg.toLowerCase().includes('invalid')) {
+        setError('Invalid OTP. Please try again.');
+      } else {
+        setError(msg || 'Invalid OTP. Please try again.');
+      }
     } finally {
       setLoading(false);
     }

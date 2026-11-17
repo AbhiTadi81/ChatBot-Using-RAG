@@ -141,16 +141,6 @@ const DashboardPage = () => {
             </div>
           </div>
         </div>
-              <div className="w-10 h-10 rounded-2xl bg-brand-lime text-slate-900 flex items-center justify-center">
-                <ShieldCheck className="w-5 h-5" />
-              </div>
-            </div>
-            <div>
-              <p className="text-3xl font-extrabold text-slate-900">99.8%</p>
-              <p className="text-xs text-slate-500 mt-1 font-medium">Deterministic grounding</p>
-            </div>
-          </div>
-        </div>
 
         {/* 2-Column Split: Recent Documents & Recent Conversations */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">

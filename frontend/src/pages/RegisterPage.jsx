@@ -59,7 +59,11 @@ const RegisterPage = () => {
         setError(res.message || 'Registration failed');
       }
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Registration failed');
+      if (err.response?.status === 409 || err.response?.data?.message?.toLowerCase().includes('already exists')) {
+        setError('Account already exists. Please log in.');
+      } else {
+        setError(err.response?.data?.message || err.message || 'Registration failed');
+      }
     } finally {
       setLoading(false);
     }

@@ -36,3 +36,18 @@ async def upload_document(
         }
     }
 
+@router.delete("/{document_id}")
+async def delete_document_endpoint(
+    document_id: str,
+    namespace: Optional[str] = None
+):
+    removed = document_service.delete_document(document_id, namespace=namespace)
+    return {
+        "success": True,
+        "message": f"Successfully deleted document '{document_id}' and {removed} chunk vectors",
+        "data": {
+            "document_id": document_id,
+            "removed_chunks": removed
+        }
+    }
+

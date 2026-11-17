@@ -13,37 +13,27 @@ class AuthController {
       const normalizedEmail = email.toLowerCase().trim();
 
       // Check if user already exists
-      let existingUser = await User.findOne({ email: normalizedEmail });
-      if (existingUser && existingUser.isVerified) {
-        return sendError(res, 400, 'An account with this email already exists. Please log in.');
+      const existingUser = await User.findOne({ email: normalizedEmail });
+      if (existingUser) {
+        return sendError(res, 409, 'An account with this email already exists. Please log in.');
       }
 
       // Hash password
       const salt = await bcrypt.genSalt(10);
       const passwordHash = await bcrypt.hash(password, salt);
 
-      if (existingUser && !existingUser.isVerified) {
-        existingUser.name = name.trim();
-        existingUser.passwordHash = passwordHash;
-        await existingUser.save();
-      } else {
-        existingUser = await User.create({
-          name: name.trim(),
-          email: normalizedEmail,
-          passwordHash,
-          isVerified: false
-        });
-      }
-
-      // Generate 4-digit OTP
-      const otp = await otpService.createOTP(normalizedEmail, 'verification');
+      // Generate 4-digit OTP with registration data
+      const otp = await otpService.createOTP(normalizedEmail, 'verification', {
+        name: name.trim(),
+        passwordHash
+      });
 
       // Send email via Mailjet
-      await mailService.sendVerificationOTP(normalizedEmail, existingUser.name, otp);
+      await mailService.sendVerificationOTP(normalizedEmail, name.trim(), otp);
 
       return sendSuccess(res, 201, 'Registration successful. A 4-digit verification code has been sent to your email.', {
         email: normalizedEmail,
-        name: existingUser.name
+        name: name.trim()
       });
     } catch (error) {
       next(error);
@@ -55,19 +45,36 @@ class AuthController {
       const { email, otp } = req.body;
       const normalizedEmail = email.toLowerCase().trim();
 
-      const user = await User.findOne({ email: normalizedEmail });
-      if (!user) {
-        return sendError(res, 404, 'Account not found. Please register first.');
-      }
-
       const result = await otpService.verifyOTP(normalizedEmail, otp, 'verification');
       if (!result.success) {
-        return sendError(res, 400, result.message);
+        return sendError(res, result.statusCode || 400, result.message);
       }
 
-      // Mark account as verified
-      user.isVerified = true;
-      await user.save();
+      const otpDoc = result.otpDoc;
+
+      // Check if user already exists (handles race condition or legacy unverified users)
+      let user = await User.findOne({ email: normalizedEmail });
+      if (user) {
+        if (!user.isVerified) {
+          user.isVerified = true;
+          await user.save();
+        }
+      } else {
+        // Create the user account only after successful verification
+        try {
+          user = await User.create({
+            name: otpDoc?.registrationData?.name || 'User',
+            email: normalizedEmail,
+            passwordHash: otpDoc?.registrationData?.passwordHash,
+            isVerified: true
+          });
+        } catch (createErr) {
+          if (createErr.code === 11000) {
+            return sendError(res, 409, 'An account with this email already exists. Please log in.');
+          }
+          throw createErr;
+        }
+      }
 
       // Issue JWT authentication token
       const token = generateAuthToken(user);
@@ -77,7 +84,7 @@ class AuthController {
         console.warn(`[Welcome Email Error] ${err.message}`);
       });
 
-      return sendSuccess(res, 200, 'Email verified successfully. Welcome to Beyond Intelligence!', {
+      return sendSuccess(res, 200, 'Account created successfully.', {
         token,
         user
       });
@@ -92,21 +99,24 @@ class AuthController {
       const normalizedEmail = email.toLowerCase().trim();
 
       const user = await User.findOne({ email: normalizedEmail });
-      if (!user) {
-        return sendError(res, 404, 'Account not found with this email.');
-      }
 
-      if (purpose === 'verification' && user.isVerified) {
-        return sendError(res, 400, 'This account is already verified. Please log in.');
-      }
-
-      const otp = await otpService.createOTP(normalizedEmail, purpose);
-
-      if (purpose === 'verification') {
-        await mailService.sendVerificationOTP(normalizedEmail, user.name, otp);
-      } else {
+      if (purpose === 'password_reset') {
+        if (!user) {
+          return sendError(res, 404, 'User not found. Please check your email.');
+        }
+        const otp = await otpService.createOTP(normalizedEmail, 'password_reset');
         await mailService.sendPasswordResetOTP(normalizedEmail, user.name, otp);
+        return sendSuccess(res, 200, 'A new 4-digit verification code has been dispatched to your email.');
       }
+
+      // purpose === 'verification'
+      if (user && user.isVerified) {
+        return sendError(res, 409, 'An account with this email already exists. Please log in.');
+      }
+
+      const otp = await otpService.createOTP(normalizedEmail, 'verification');
+      const recipientName = user?.name || 'there';
+      await mailService.sendVerificationOTP(normalizedEmail, recipientName, otp);
 
       return sendSuccess(res, 200, 'A new 4-digit verification code has been dispatched to your email.');
     } catch (error) {
@@ -147,7 +157,7 @@ class AuthController {
       }
 
       const token = generateAuthToken(user);
-      return sendSuccess(res, 200, 'Login successful', {
+      return sendSuccess(res, 200, 'Login successful.', {
         token,
         user
       });
@@ -167,8 +177,7 @@ class AuthController {
       const user = await User.findOne({ email: normalizedEmail });
 
       if (!user) {
-        // Safe message without leaking account existence
-        return sendSuccess(res, 200, 'If an account exists with this email, a 4-digit password reset code has been sent.');
+        return sendError(res, 404, 'User not found. Please check your email.');
       }
 
       const otp = await otpService.createOTP(normalizedEmail, 'password_reset');
@@ -185,9 +194,14 @@ class AuthController {
       const { email, otp } = req.body;
       const normalizedEmail = email.toLowerCase().trim();
 
+      const user = await User.findOne({ email: normalizedEmail });
+      if (!user) {
+        return sendError(res, 404, 'User not found. Please check your email.');
+      }
+
       const result = await otpService.verifyOTP(normalizedEmail, otp, 'password_reset');
       if (!result.success) {
-        return sendError(res, 400, result.message);
+        return sendError(res, result.statusCode || 400, result.message);
       }
 
       // Generate a temporary reset authorization token
@@ -227,15 +241,19 @@ class AuthController {
         return sendError(res, 400, 'Passwords do not match.');
       }
 
-      const salt = await bcrypt.genSalt(10);
-      const passwordHash = await bcrypt.hash(newPassword, salt);
+      const user = await User.findOne({ email: decoded.email });
+      if (!user) {
+        return sendError(res, 404, 'User not found. Please check your email.');
+      }
 
-      await User.updateOne({ email: decoded.email }, { passwordHash });
+      const salt = await bcrypt.genSalt(10);
+      user.passwordHash = await bcrypt.hash(newPassword, salt);
+      await user.save();
 
       // Clean up any remaining OTPs
       await OTP.deleteMany({ email: decoded.email });
 
-      return sendSuccess(res, 200, 'Your password has been successfully reset. Please log in with your new password.');
+      return sendSuccess(res, 200, 'Password updated successfully.');
     } catch (error) {
       next(error);
     }
@@ -251,4 +269,3 @@ class AuthController {
 }
 
 module.exports = new AuthController();
-

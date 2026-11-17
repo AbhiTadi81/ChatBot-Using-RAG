@@ -82,6 +82,21 @@ class AIServiceClient {
     );
     return response.data; // Node.js Readable Stream
   }
+
+  async deleteDocument(documentId, namespace = null) {
+    try {
+      const response = await axios.delete(`${this.baseURL}/api/v1/documents/${documentId}`, {
+        params: { namespace },
+        headers: {
+          'x-service-secret': this.secret
+        },
+        timeout: 10000
+      });
+      return response.data;
+    } catch (err) {
+      return { success: false, error: err.message };
+    }
+  }
 }
 
 module.exports = new AIServiceClient();

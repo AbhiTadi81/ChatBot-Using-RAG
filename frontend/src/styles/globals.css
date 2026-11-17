@@ -11,6 +11,22 @@
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
+
+  ::selection {
+    background-color: #2D32FA;
+    color: #FFFFFF;
+  }
+
+  ::-moz-selection {
+    background-color: #2D32FA;
+    color: #FFFFFF;
+  }
+
+  input::selection,
+  textarea::selection {
+    background-color: #2D32FA;
+    color: #FFFFFF;
+  }
 }
 
 /* Linear & Stripe inspired SaaS utility styles */
