@@ -32,8 +32,8 @@ const MessageItem = ({
 
   if (isUser) {
     return (
-      <div className="flex justify-end my-3 animate-fadeInUp">
-        <div className="bg-brand-blue text-white rounded-2xl rounded-tr-sm px-4 py-2.5 max-w-[85%] text-xs sm:text-sm font-medium shadow-sm leading-relaxed">
+      <div className="flex justify-end my-3.5 animate-fadeInUp">
+        <div className="bg-brand-blue text-white rounded-2xl rounded-tr-xs px-4 sm:px-5 py-3 max-w-[85%] text-xs sm:text-sm font-medium shadow-button-blue leading-relaxed">
           {message.content}
         </div>
       </div>
@@ -41,14 +41,14 @@ const MessageItem = ({
   }
 
   return (
-    <div className="flex items-start gap-3 my-4 animate-fadeInUp">
+    <div className="flex items-start gap-3.5 my-4.5 animate-fadeInUp">
       {/* Stitch Assistant Avatar */}
-      <div className="w-8 h-8 rounded-full bg-brand-blue text-white flex items-center justify-center shrink-0 shadow-sm font-black text-xs">
+      <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-brand-blue to-brand-blueLight text-white flex items-center justify-center shrink-0 shadow-xs font-bold text-xs mt-0.5">
         AI
       </div>
 
       {/* Grounded Response Card */}
-      <div className="flex-grow space-y-3 bg-brand-ice/40 rounded-2xl rounded-tl-sm p-4 border border-brand-iceBorder">
+      <div className="flex-grow space-y-3 bg-white rounded-2xl rounded-tl-xs p-4 sm:p-5 border border-brand-iceBorder shadow-subtle hover:shadow-card transition-all duration-200">
         {/* Answer Content */}
         <div className="text-xs sm:text-sm text-slate-800 leading-relaxed font-normal prose prose-slate max-w-none prose-p:my-1.5 prose-pre:my-2 prose-pre:bg-slate-900 prose-pre:text-white prose-pre:rounded-xl">
           <ReactMarkdown
@@ -56,11 +56,11 @@ const MessageItem = ({
             components={{
               code({ node, inline, className, children, ...props }) {
                 return inline ? (
-                  <code className="bg-brand-ice border border-brand-iceBorder text-brand-blue px-1.5 py-0.5 rounded font-mono text-xs font-semibold" {...props}>
+                  <code className="bg-blue-50/80 border border-brand-blue/20 text-brand-blue px-1.5 py-0.5 rounded font-mono text-xs font-semibold" {...props}>
                     {children}
                   </code>
                 ) : (
-                  <pre className="p-3 bg-slate-900 rounded-xl overflow-x-auto text-xs font-mono text-white">
+                  <pre className="p-3.5 bg-slate-900 rounded-xl overflow-x-auto text-xs font-mono text-slate-100 shadow-inner">
                     <code {...props}>{children}</code>
                   </pre>
                 );
@@ -77,7 +77,7 @@ const MessageItem = ({
 
         {/* Verified Provenance Citations Footer matching Stitch preview */}
         {hasSources && (
-          <div className="pt-3 border-t border-brand-iceBorder transition-opacity duration-300">
+          <div className="pt-3 border-t border-brand-iceBorder/80 transition-opacity duration-300">
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
                 <svg className="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -85,7 +85,7 @@ const MessageItem = ({
                 </svg>
                 Verified Provenance
               </span>
-              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+              <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
                 99.8% Match
               </span>
             </div>
@@ -95,11 +95,11 @@ const MessageItem = ({
                 <button
                   key={idx}
                   onClick={() => onOpenCitations && onOpenCitations(message.sources)}
-                  className="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-brand-iceBorder text-slate-700 font-medium shadow-2xs hover:border-brand-blue cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 bg-slate-50/70 hover:bg-white px-3 py-1.5 rounded-xl border border-brand-iceBorder text-slate-700 font-medium shadow-2xs hover:border-brand-blue/40 cursor-pointer transition-all duration-150"
                 >
                   <FileText className="w-3.5 h-3.5 text-rose-500" />
-                  <span className="truncate max-w-[160px]">{cite.source}</span>
-                  <span className="text-slate-400 font-mono text-[10px]">p.{cite.page}</span>
+                  <span className="truncate max-w-[170px] font-semibold">{cite.source}</span>
+                  <span className="bg-white border border-brand-iceBorder text-slate-500 font-mono text-[10px] px-1.5 py-0.2 rounded-md">p.{cite.page}</span>
                 </button>
               ))}
             </div>

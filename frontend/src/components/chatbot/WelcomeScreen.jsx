@@ -50,16 +50,16 @@ const WelcomeScreen = ({ onSelectPrompt }) => {
             <button
               key={idx}
               onClick={() => onSelectPrompt(card.prompt)}
-              className="p-4 sm:p-5 rounded-2xl bg-white hover:bg-brand-ice/50 border border-brand-iceBorder hover:border-brand-blue/40 shadow-soft-card hover:shadow-lg transition-all text-left group flex items-start gap-3.5"
+              className="p-4 sm:p-5 rounded-2xl bg-white hover:bg-slate-50/60 border border-brand-iceBorder hover:border-brand-blue/35 shadow-subtle hover:shadow-card active:translate-y-0.5 transition-all duration-200 text-left group flex items-start gap-3.5"
             >
-              <div className="w-9 h-9 rounded-xl bg-blue-50 border border-brand-iceBorder flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform text-brand-blue">
-                <Icon className="w-4 h-4" />
+              <div className="w-9 h-9 rounded-xl bg-blue-50/80 border border-brand-blue/20 flex items-center justify-center flex-shrink-0 group-hover:scale-105 transition-transform text-brand-blue shadow-2xs">
+                <Icon className="w-4 h-4 stroke-[2.2]" />
               </div>
               <div className="flex-1 overflow-hidden">
                 <h4 className="text-xs sm:text-sm font-bold text-slate-900 mb-1 group-hover:text-brand-blue transition-colors">
                   {card.title}
                 </h4>
-                <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed font-normal">
                   {card.prompt}
                 </p>
               </div>

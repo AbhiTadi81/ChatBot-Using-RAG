@@ -61,19 +61,17 @@ const ChatPage = () => {
     >
       <div className="max-w-5xl mx-auto h-[calc(100vh-10.5rem)] flex flex-col">
         {/* Main Chat Card Frame - Matching Stitch Hero showcase */}
-        <div className="relative bg-white rounded-[36px] p-6 lg:p-7 shadow-soft-card border border-brand-iceBorder/80 flex flex-col justify-between flex-1 overflow-hidden">
+        <div className="relative bg-white rounded-[32px] p-5 sm:p-6 lg:p-7 shadow-card border border-brand-iceBorder flex flex-col justify-between flex-1 overflow-hidden transition-all duration-200">
           
           {/* Header Status Bar inside Chat Card */}
-          <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 flex-shrink-0">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-brand-blue/10 flex items-center justify-center text-brand-blue">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path d="M13 10V3L4 14h7v7l9-11h-7z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
-                </svg>
+          <div className="flex items-center justify-between pb-3.5 border-b border-brand-iceBorder/70 flex-shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-blue-50 border border-brand-blue/20 flex items-center justify-center text-brand-blue shadow-2xs">
+                <Sparkles className="w-4 h-4 stroke-[2.2]" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-900">Beyond Synthesis Engine</span>
+                  <span className="text-xs font-extrabold text-slate-900">Knowora Synthesis Engine</span>
                   <span className={`w-2 h-2 rounded-full ${isStreaming ? 'bg-brand-blue status-pulse' : 'bg-emerald-500 status-pulse'}`}></span>
                 </div>
                 <p className="text-[11px] text-slate-400 font-medium">
@@ -83,8 +81,8 @@ const ChatPage = () => {
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
-                READY
+              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-full shadow-2xs">
+                {isStreaming ? 'PROCESSING' : 'READY'}
               </span>
             </div>
           </div>

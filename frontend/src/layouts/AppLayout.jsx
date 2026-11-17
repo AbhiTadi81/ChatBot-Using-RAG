@@ -58,8 +58,11 @@ const AppLayout = ({ children, title, subtitle, actions }) => {
           {/* Brand Header */}
           <div className="h-20 px-6 border-b border-brand-iceBorder flex items-center justify-between">
             <Link to="/dashboard" className="flex items-center group">
-              <span className="text-2xl font-black tracking-tight text-brand-blue hover:opacity-90 transition-opacity">
+              <span className="text-2xl font-black tracking-tight text-brand-blue group-hover:opacity-90 transition-opacity">
                 Knowora
+              </span>
+              <span className="ml-2 text-[10px] font-bold tracking-wider uppercase text-brand-blue bg-blue-50 border border-brand-blue/20 px-1.5 py-0.5 rounded-md">
+                RAG 2.4
               </span>
             </Link>
           </div>
@@ -68,15 +71,15 @@ const AppLayout = ({ children, title, subtitle, actions }) => {
           <div className="p-4">
             <button
               onClick={handleNewChat}
-              className="w-full py-3 px-4 rounded-full bg-brand-blue hover:bg-brand-blueDark text-white text-sm font-bold shadow-pill hover:shadow-lg flex items-center justify-center gap-2 transition-all duration-200"
+              className="w-full py-3 px-4 rounded-xl bg-brand-blue hover:bg-brand-blueDark text-white text-sm font-bold shadow-button-blue hover:shadow-button-blue-hover active:translate-y-0.5 flex items-center justify-center gap-2 transition-all duration-200"
             >
-              <Plus className="w-4 h-4 stroke-[3]" />
+              <Plus className="w-4 h-4 stroke-[2.5]" />
               <span>New Chat Session</span>
             </button>
           </div>
 
           {/* Navigation Links */}
-          <nav className="px-3 space-y-1">
+          <nav className="px-3 space-y-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.path;
@@ -84,18 +87,18 @@ const AppLayout = ({ children, title, subtitle, actions }) => {
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-200 ${
+                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all duration-150 ${
                     isActive
-                      ? 'bg-blue-50 text-brand-blue border border-brand-blue/20 shadow-2xs'
-                      : 'text-slate-600 hover:text-brand-blue hover:bg-brand-ice/80'
+                      ? 'bg-blue-50/80 text-brand-blue border border-brand-blue/25 shadow-subtle'
+                      : 'text-slate-600 hover:text-brand-blue hover:bg-brand-ice/80 border border-transparent'
                   }`}
                 >
                   <div className="flex items-center gap-3">
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-brand-blue' : 'text-slate-400'}`} />
+                    <Icon className={`w-4 h-4 transition-colors ${isActive ? 'text-brand-blue' : 'text-slate-400 group-hover:text-brand-blue'}`} />
                     <span>{item.name}</span>
                   </div>
                   {item.path === '/documents' && documents.length > 0 && (
-                    <span className="bg-brand-lime text-slate-900 font-bold text-[10px] px-2 py-0.5 rounded-full">
+                    <span className="bg-brand-lime text-slate-900 font-bold text-[10px] px-2 py-0.5 rounded-full shadow-2xs">
                       {documents.length}
                     </span>
                   )}
@@ -106,15 +109,15 @@ const AppLayout = ({ children, title, subtitle, actions }) => {
         </div>
 
         {/* Bottom Profile & Status */}
-        <div className="p-4 border-t border-brand-iceBorder bg-brand-ice/30">
+        <div className="p-4 border-t border-brand-iceBorder bg-brand-ice/40">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2.5 overflow-hidden">
-              <div className="w-9 h-9 rounded-full bg-brand-blue/10 border border-brand-blue/20 text-brand-blue font-bold text-sm flex items-center justify-center flex-shrink-0">
+              <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-brand-blue to-brand-blueLight text-white font-bold text-sm flex items-center justify-center flex-shrink-0 shadow-xs">
                 {user?.name?.charAt(0).toUpperCase() || 'U'}
               </div>
               <div className="overflow-hidden">
                 <div className="text-xs font-bold text-slate-900 truncate">{user?.name || 'User'}</div>
-                <div className="text-[10px] text-slate-500 truncate">{user?.email}</div>
+                <div className="text-[10px] text-slate-500 font-medium truncate">{user?.email}</div>
               </div>
             </div>
             <button
@@ -131,7 +134,7 @@ const AppLayout = ({ children, title, subtitle, actions }) => {
               <span className="w-2 h-2 rounded-full bg-emerald-500 status-pulse"></span>
               Pinecone RAG Active
             </span>
-            <span className="font-bold text-slate-700">v2.0</span>
+            <span className="font-semibold text-slate-600">v2.4</span>
           </div>
         </div>
       </aside>
@@ -139,21 +142,21 @@ const AppLayout = ({ children, title, subtitle, actions }) => {
       {/* Main View Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header Bar */}
-        <header className="h-20 bg-white border-b border-brand-iceBorder px-6 lg:px-10 flex items-center justify-between sticky top-0 z-20">
+        <header className="h-20 bg-white/95 backdrop-blur-md border-b border-brand-iceBorder px-6 lg:px-10 flex items-center justify-between sticky top-0 z-20">
           <div className="flex items-center gap-4">
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-xl text-slate-600 hover:text-brand-blue hover:bg-brand-ice"
+              className="lg:hidden p-2 rounded-xl text-slate-600 hover:text-brand-blue hover:bg-brand-ice transition-colors"
             >
               <Menu className="w-5 h-5" />
             </button>
 
             <div>
-              <h1 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+              <h1 className="text-xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2">
                 {title || 'Knowora Workspace'}
               </h1>
               {subtitle && (
-                <p className="text-xs text-slate-500 font-medium hidden sm:block">
+                <p className="text-xs text-slate-500 font-medium hidden sm:block tracking-normal mt-0.5">
                   {subtitle}
                 </p>
               )}
@@ -162,16 +165,16 @@ const AppLayout = ({ children, title, subtitle, actions }) => {
 
           {/* Right Header Quick Controls */}
           <div className="flex items-center gap-3">
-            <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-200 px-3 py-1 rounded-full">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+            <span className="hidden sm:inline-flex items-center gap-2 text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-3 py-1.5 rounded-full shadow-2xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 status-pulse"></span>
               Grounded Model Online
             </span>
 
             <button
               onClick={() => setUploadModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-brand-iceBorder bg-brand-ice/60 hover:bg-brand-ice text-slate-700 hover:text-brand-blue text-xs font-bold transition-colors shadow-2xs"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-brand-iceBorder bg-white hover:bg-slate-50 text-slate-700 hover:text-brand-blue hover:border-brand-blue/30 text-xs font-bold transition-all duration-150 shadow-subtle hover:shadow-xs active:scale-[0.99]"
             >
-              <UploadCloud className="w-3.5 h-3.5 text-brand-blue" />
+              <UploadCloud className="w-3.5 h-3.5 text-brand-blue stroke-[2.2]" />
               <span>Upload PDF</span>
             </button>
 

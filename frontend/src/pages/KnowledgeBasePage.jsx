@@ -47,9 +47,9 @@ const KnowledgeBasePage = () => {
       actions={
         <button
           onClick={() => setUploadModalOpen(true)}
-          className="px-5 py-2.5 rounded-full bg-brand-blue hover:bg-brand-blueDark text-white text-xs font-bold shadow-pill flex items-center gap-2"
+          className="px-5 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-blueDark text-white text-xs font-bold shadow-button-blue hover:shadow-button-blue-hover active:translate-y-0.5 flex items-center gap-2 transition-all"
         >
-          <Plus className="w-4 h-4 stroke-[3]" />
+          <Plus className="w-4 h-4 stroke-[2.5]" />
           <span>Upload Corpus PDF</span>
         </button>
       }
@@ -60,15 +60,15 @@ const KnowledgeBasePage = () => {
           {collections.map((kb) => (
             <div
               key={kb.id}
-              className="bg-white rounded-[32px] p-8 border border-brand-iceBorder shadow-soft-card flex flex-col justify-between"
+              className="bg-white rounded-3xl p-8 border border-brand-iceBorder shadow-subtle hover:shadow-card transition-all duration-200 flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between mb-4">
-                  <div className="w-12 h-12 rounded-2xl bg-blue-50 text-brand-blue flex items-center justify-center">
-                    <Database className="w-6 h-6" />
+                  <div className="w-12 h-12 rounded-2xl bg-blue-50/80 border border-brand-blue/20 text-brand-blue flex items-center justify-center shadow-2xs">
+                    <Database className="w-6 h-6 stroke-[2]" />
                   </div>
-                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1.5 shadow-2xs">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                     <span>{kb.status}</span>
                   </span>
                 </div>
@@ -76,31 +76,31 @@ const KnowledgeBasePage = () => {
                 <h3 className="font-display text-2xl font-bold text-slate-900 mb-2">
                   {kb.name}
                 </h3>
-                <p className="text-sm text-slate-600 leading-relaxed mb-6">
+                <p className="text-sm text-slate-600 leading-relaxed mb-6 font-normal">
                   {kb.description}
                 </p>
 
-                <div className="grid grid-cols-3 gap-3 p-4 rounded-2xl bg-brand-ice/40 border border-brand-iceBorder text-center mb-6">
+                <div className="grid grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50/70 border border-brand-iceBorder text-center mb-6">
                   <div>
-                    <span className="text-[10px] text-slate-500 font-bold uppercase">Documents</span>
-                    <p className="text-xl font-black text-slate-900">{kb.docCount}</p>
+                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Documents</span>
+                    <p className="text-xl font-extrabold text-slate-900 mt-0.5">{kb.docCount}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-500 font-bold uppercase">Chunks</span>
-                    <p className="text-xl font-black text-brand-blue">{kb.chunks}</p>
+                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Chunks</span>
+                    <p className="text-xl font-extrabold text-brand-blue mt-0.5">{kb.chunks}</p>
                   </div>
                   <div>
-                    <span className="text-[10px] text-slate-500 font-bold uppercase">Dimension</span>
-                    <p className="text-xl font-black text-slate-900">{kb.dimension}</p>
+                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Dimension</span>
+                    <p className="text-xl font-extrabold text-slate-900 mt-0.5">{kb.dimension}</p>
                   </div>
                 </div>
               </div>
 
               <div className="pt-4 border-t border-brand-iceBorder flex items-center justify-between">
-                <span className="text-xs text-slate-500 font-medium">Metric: <strong>{kb.metric}</strong></span>
+                <span className="text-xs text-slate-500 font-medium">Metric: <strong className="text-slate-800 font-semibold">{kb.metric}</strong></span>
                 <button
                   onClick={() => handleQueryKnowledgeBase(kb.id)}
-                  className="px-6 py-2.5 rounded-full bg-brand-blue text-white text-xs font-bold shadow-pill hover:bg-brand-blueDark flex items-center gap-2"
+                  className="px-6 py-2.5 rounded-xl bg-brand-blue hover:bg-brand-blueDark text-white text-xs font-bold shadow-button-blue hover:shadow-button-blue-hover active:translate-y-0.5 flex items-center gap-2 transition-all"
                 >
                   <span>Query Knowledge</span>
                   <ArrowRight className="w-4 h-4" />
@@ -111,15 +111,15 @@ const KnowledgeBasePage = () => {
         </div>
 
         {/* Associated Documents in Knowledge Base */}
-        <div className="bg-white rounded-[32px] p-8 border border-brand-iceBorder shadow-soft-card">
+        <div className="bg-white rounded-3xl p-8 border border-brand-iceBorder shadow-subtle hover:shadow-card transition-all duration-200">
           <div className="flex items-center justify-between pb-6 mb-6 border-b border-brand-iceBorder">
             <div>
               <h3 className="font-display text-xl font-bold text-slate-900">Associated Corpus Documents</h3>
-              <p className="text-xs text-slate-500">Live indexed PDF files supplying contextual grounding</p>
+              <p className="text-xs text-slate-500 font-medium">Live indexed PDF files supplying contextual grounding</p>
             </div>
             <button
               onClick={() => setUploadModalOpen(true)}
-              className="text-xs font-bold text-brand-blue hover:underline"
+              className="text-xs font-bold text-brand-blue hover:text-brand-blueDark transition-colors"
             >
               Add Document +
             </button>
@@ -134,17 +134,17 @@ const KnowledgeBasePage = () => {
               {documents.map((doc) => (
                 <div
                   key={doc._id}
-                  className="p-4 rounded-2xl bg-brand-ice/30 border border-brand-iceBorder hover:border-brand-blue transition-colors flex items-center gap-3"
+                  className="p-4 rounded-2xl bg-slate-50/70 border border-brand-iceBorder hover:border-brand-blue/30 hover:bg-blue-50/30 transition-all duration-150 flex items-center gap-3.5 group"
                 >
-                  <div className="w-10 h-10 rounded-xl bg-white border border-brand-iceBorder flex items-center justify-center text-rose-500 shrink-0">
-                    <FileText className="w-5 h-5" />
+                  <div className="w-10 h-10 rounded-xl bg-white border border-brand-iceBorder flex items-center justify-center text-rose-500 shrink-0 shadow-2xs group-hover:border-rose-200 transition-colors">
+                    <FileText className="w-5 h-5 stroke-[2]" />
                   </div>
                   <div className="overflow-hidden">
-                    <h5 className="text-xs font-bold text-slate-900 truncate">
+                    <h5 className="text-xs font-bold text-slate-900 truncate group-hover:text-brand-blue transition-colors">
                       {doc.originalName || doc.filename}
                     </h5>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      {doc.pageCount || 1} pages &bull; {doc.chunksCount || 0} vectors
+                    <p className="text-[11px] text-slate-500 font-medium mt-0.5">
+                      {doc.pageCount || 1} pages &bull; <span className="text-brand-blue font-semibold">{doc.chunksCount || 0} vectors</span>
                     </p>
                   </div>
                 </div>
