@@ -92,7 +92,7 @@ const VerifyOTPPage = () => {
   return (
     <AuthLayout
       title="Verify Your Email"
-      subtitle={`We have dispatched a 4-digit code via Mailjet to ${email}`}
+      subtitle={`We have dispatched a 4-digit code to ${email}`}
     >
       {success ? (
         <div className="text-center py-8 space-y-4">
@@ -101,7 +101,7 @@ const VerifyOTPPage = () => {
           </div>
           <h3 className="font-display text-2xl font-bold text-slate-900">Email Verified!</h3>
           <p className="text-xs text-slate-600 font-medium">
-            Welcome to Beyond Intelligence. Preparing your AI workspace...
+            Welcome to Knowora. Preparing your AI workspace...
           </p>
           <div className="flex justify-center pt-2">
             <Loader2 className="w-5 h-5 text-brand-blue animate-spin" />

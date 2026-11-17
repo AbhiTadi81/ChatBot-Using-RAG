@@ -57,15 +57,9 @@ const AppLayout = ({ children, title, subtitle, actions }) => {
         <div>
           {/* Brand Header */}
           <div className="h-20 px-6 border-b border-brand-iceBorder flex items-center justify-between">
-            <Link to="/dashboard" className="flex items-center gap-3 group">
-              <div className="w-10 h-10 rounded-2xl bg-brand-blue flex items-center justify-center text-white shadow-md shadow-brand-blue/30 group-hover:scale-105 transition-transform duration-300">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" viewBox="0 0 24 24">
-                  <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 14a4 4 0 1 1 4-4 4 4 0 0 1-4 4z"></path>
-                  <path d="M12 6v2m0 8v2M6 12H4m16 0h-2"></path>
-                </svg>
-              </div>
-              <span className="text-xl font-extrabold tracking-tight text-brand-blue flex items-center gap-1">
-                BEYOND <span className="text-slate-900 font-bold">AI</span>
+            <Link to="/dashboard" className="flex items-center group">
+              <span className="text-2xl font-black tracking-tight text-brand-blue hover:opacity-90 transition-opacity">
+                Knowora
               </span>
             </Link>
           </div>
@@ -201,12 +195,9 @@ const AppLayout = ({ children, title, subtitle, actions }) => {
           <div className="relative z-10 w-72 bg-white flex flex-col justify-between h-full shadow-2xl">
             <div>
               <div className="h-20 px-6 border-b border-brand-iceBorder flex items-center justify-between">
-                <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-2xl bg-brand-blue flex items-center justify-center text-white font-bold">
-                    B
-                  </div>
-                  <span className="text-lg font-extrabold text-brand-blue">
-                    BEYOND <span className="text-slate-900 font-bold">AI</span>
+                <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="flex items-center">
+                  <span className="text-xl font-black text-brand-blue">
+                    Knowora
                   </span>
                 </Link>
                 <button

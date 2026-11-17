@@ -101,10 +101,10 @@ const Hero = () => {
           className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl tracking-tight leading-[1.08] mb-6"
         >
           <span className="block font-extrabold text-white drop-shadow-md">
-            Beyond Answers,
+            Smart Retrieval.
           </span>
           <span className="block font-light text-slate-100 drop-shadow-sm">
-            Into Intelligence.
+            Smarter Conversations.
           </span>
         </motion.h1>
 

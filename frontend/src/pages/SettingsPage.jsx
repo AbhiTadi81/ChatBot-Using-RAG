@@ -96,7 +96,7 @@ const SettingsPage = () => {
               </div>
               <p className="text-[11px] text-emerald-600 font-bold mt-1.5 flex items-center gap-1">
                 <Check className="w-3.5 h-3.5" />
-                <span>Verified with Mailjet 4-Digit OTP</span>
+                <span>Verified with 4-Digit Security Code</span>
               </p>
             </div>
 

@@ -182,14 +182,9 @@ const Sidebar = ({ isCollapsed, onToggle, onOpenUpload, onOpenSettings }) => {
       {/* Top Header & Actions */}
       <div className="p-4 border-b border-white/10">
         <div className="flex items-center justify-between mb-4">
-          <Link to="/" className="flex items-center gap-2.5 overflow-hidden">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#5656E8] to-[#704BEB] p-[1.5px] flex-shrink-0">
-              <div className="w-full h-full bg-[#151624] rounded-[6.5px] flex items-center justify-center">
-                <Sparkles className="w-4 h-4 text-indigo-400" />
-              </div>
-            </div>
+          <Link to="/" className="flex items-center overflow-hidden">
             {!isCollapsed && (
-              <span className="font-extrabold text-base tracking-tight text-white whitespace-nowrap">
+              <span className="font-black text-xl tracking-tight text-white whitespace-nowrap">
                 Knowora
               </span>
             )}

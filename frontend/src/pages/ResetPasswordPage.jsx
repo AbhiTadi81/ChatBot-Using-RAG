@@ -128,7 +128,7 @@ const ResetPasswordPage = () => {
       title={step === 1 ? 'Verify Reset Code' : 'Set New Password'}
       subtitle={
         step === 1
-          ? `Enter the 4-digit code sent via Mailjet to ${email}`
+          ? `Enter the 4-digit code sent to ${email}`
           : 'Choose a strong new password for your account'
       }
     >

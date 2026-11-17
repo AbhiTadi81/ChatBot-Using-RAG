@@ -10,15 +10,9 @@ const AuthLayout = ({ children, title, subtitle }) => {
       <div className="w-full max-w-md relative z-10">
         {/* Brand Header */}
         <div className="text-center mb-8">
-          <Link to="/" className="inline-flex items-center gap-3 group">
-            <div className="w-11 h-11 rounded-2xl bg-brand-blue flex items-center justify-center text-white shadow-md shadow-brand-blue/30 group-hover:scale-105 transition-transform duration-300">
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" viewBox="0 0 24 24">
-                <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 14a4 4 0 1 1 4-4 4 4 0 0 1-4 4z"></path>
-                <path d="M12 6v2m0 8v2M6 12H4m16 0h-2"></path>
-              </svg>
-            </div>
-            <span className="text-2xl font-extrabold tracking-tight text-brand-blue flex items-center gap-1">
-              BEYOND <span className="text-slate-900 font-bold">AI</span>
+          <Link to="/" className="inline-flex items-center group">
+            <span className="text-3xl font-black tracking-tight text-brand-blue hover:opacity-90 transition-opacity">
+              Knowora
             </span>
           </Link>
 
@@ -37,12 +31,6 @@ const AuthLayout = ({ children, title, subtitle }) => {
         {/* Card Container */}
         <div className="rounded-[32px] bg-white border border-brand-iceBorder p-8 shadow-soft-card">
           {children}
-        </div>
-
-        {/* Bottom Tagline */}
-        <div className="mt-8 text-center text-xs text-slate-500 font-medium">
-          <p>Beyond Answers, Into Verified Intelligence.</p>
-          <p className="mt-1">Protected with Mailjet 4-Digit OTP & Bcrypt Encryption.</p>
         </div>
       </div>
     </div>

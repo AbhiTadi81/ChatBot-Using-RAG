@@ -26,20 +26,10 @@ const Navbar = () => {
     >
       <div className="max-w-7xl mx-auto px-6 md:px-12 flex items-center justify-between">
         {/* Brand Logo */}
-        <Link to="/" className="flex items-center gap-3 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#5656E8] via-[#704BEB] to-[#4263FF] p-[1.5px] shadow-lg shadow-indigo-500/25 group-hover:scale-105 transition-transform duration-300">
-            <div className="w-full h-full bg-[#10111B] rounded-[10px] flex items-center justify-center">
-              <Sparkles className="w-5 h-5 text-indigo-400 group-hover:rotate-12 transition-transform" />
-            </div>
-          </div>
-          <div>
-            <span className="font-extrabold text-lg tracking-tight bg-gradient-to-r from-white via-indigo-100 to-indigo-300 bg-clip-text text-transparent">
-              Knowora
-            </span>
-            <span className="hidden sm:inline-block text-[10px] tracking-widest uppercase ml-2 px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 font-medium">
-              SaaS RAG
-            </span>
-          </div>
+        <Link to="/" className="flex items-center group">
+          <span className="font-black text-2xl tracking-tight text-white hover:text-indigo-200 transition-colors">
+            Knowora
+          </span>
         </Link>
 
         {/* Center Nav Links */}

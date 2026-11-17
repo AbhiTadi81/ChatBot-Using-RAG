@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AuthLayout from '../layouts/AuthLayout';
 import { useAuth } from '../hooks/useAuth';
-import { validateEmail, getPasswordStrength } from '../utils/validation';
+import { validateEmail } from '../utils/validation';
 import { Eye, EyeOff, Lock, Mail, User, ArrowRight, Loader2, AlertCircle } from 'lucide-react';
 
 const RegisterPage = () => {
@@ -18,8 +18,6 @@ const RegisterPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-
-  const passwordStrength = getPasswordStrength(formData.password);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -142,21 +140,6 @@ const RegisterPage = () => {
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
-
-          {formData.password && (
-            <div className="mt-2 space-y-1">
-              <div className="w-full h-1.5 bg-brand-iceBorder rounded-full overflow-hidden">
-                <div
-                  className={`h-full ${passwordStrength.score >= 3 ? 'bg-emerald-500' : passwordStrength.score === 2 ? 'bg-amber-400' : 'bg-rose-500'} transition-all duration-300`}
-                  style={{ width: passwordStrength.width }}
-                />
-              </div>
-              <div className="flex justify-between text-[11px] text-slate-500 font-medium">
-                <span>Strength: <strong className="text-slate-800">{passwordStrength.label}</strong></span>
-                <span>Min 6 characters</span>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Confirm Password */}

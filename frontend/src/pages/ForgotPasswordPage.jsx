@@ -40,7 +40,7 @@ const ForgotPasswordPage = () => {
   return (
     <AuthLayout
       title="Recover Password"
-      subtitle="Enter your work email to receive a secure 4-digit code via Mailjet"
+      subtitle="Enter your work email to receive a secure 4-digit code"
     >
       {error && (
         <div className="mb-6 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 font-medium">

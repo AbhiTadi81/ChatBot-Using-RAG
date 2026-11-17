@@ -8,18 +8,12 @@ const Footer = () => {
       <div className="max-w-7xl mx-auto px-6 md:px-12 grid grid-cols-1 md:grid-cols-4 gap-10 mb-12">
         {/* Col 1: Brand */}
         <div className="md:col-span-1 space-y-4">
-          <Link to="/" className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#5656E8] to-[#704BEB] p-[1.5px]">
-              <div className="w-full h-full bg-[#10111B] rounded-[7px] flex items-center justify-center">
-                <Sparkles className="w-4 h-4 text-indigo-400" />
-              </div>
-            </div>
-            <span className="font-extrabold text-base text-white tracking-tight">
+          <Link to="/" className="flex items-center">
+            <span className="font-black text-2xl text-white tracking-tight hover:text-indigo-200 transition-colors">
               Knowora
             </span>
           </Link>
           <p className="text-xs text-slate-400 leading-relaxed">
-            Beyond Answers, Into Intelligence.
             Smart Retrieval. Smarter Conversations.
           </p>
           <div className="flex items-center gap-3 text-slate-400 pt-2">
@@ -64,13 +58,13 @@ const Footer = () => {
             <li><span className="text-slate-400">Mailjet 4-Digit OTP Verified</span></li>
             <li><span className="text-slate-400">Bcrypt Password Encryption</span></li>
             <li><span className="text-slate-400">JWT Token Security</span></li>
-            <li><span className="text-slate-400">&copy; {new Date().getFullYear()} Beyond Intelligence</span></li>
+            <li><span className="text-slate-400">&copy; {new Date().getFullYear()} Knowora</span></li>
           </ul>
         </div>
       </div>
 
       <div className="max-w-7xl mx-auto px-6 md:px-12 pt-8 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-        <p>&copy; {new Date().getFullYear()} Beyond Intelligence Inc. All rights reserved.</p>
+        <p>&copy; {new Date().getFullYear()} Knowora Inc. All rights reserved.</p>
         <div className="flex items-center gap-6">
           <a href="#" className="hover:text-slate-400">Privacy Policy</a>
           <a href="#" className="hover:text-slate-400">Terms of Service</a>

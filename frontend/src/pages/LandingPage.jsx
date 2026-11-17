@@ -2,27 +2,79 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
-const sampleQueries = [
-  "Summarize EMEA operating profit margin benchmark",
-  "Analyze Q3 expansion metrics against our FY26 goals",
-  "What are the compliance rules for cross-border vectors?"
-];
-
-const answerTokens = [
-  { text: "Operating ", highlight: false },
-  { text: "margin ", highlight: false },
-  { text: "expanded ", highlight: false },
-  { text: "by ", highlight: false },
-  { text: "18.4% ", highlight: true },
-  { text: "in ", highlight: false },
-  { text: "EMEA ", highlight: false },
-  { text: "markets, ", highlight: false },
-  { text: "exceeding ", highlight: false },
-  { text: "the ", highlight: false },
-  { text: "FY26 ", highlight: false },
-  { text: "benchmark ", highlight: false },
-  { text: "by ", highlight: false },
-  { text: "320bps.", highlight: false }
+const demoScenarios = [
+  {
+    query: "Summarize EMEA operating profit margin benchmark",
+    tokens: [
+      { text: "Operating ", highlight: false },
+      { text: "margin ", highlight: false },
+      { text: "expanded ", highlight: false },
+      { text: "by ", highlight: false },
+      { text: "18.4% ", highlight: true },
+      { text: "in ", highlight: false },
+      { text: "EMEA ", highlight: false },
+      { text: "markets, ", highlight: false },
+      { text: "exceeding ", highlight: false },
+      { text: "the ", highlight: false },
+      { text: "FY26 ", highlight: false },
+      { text: "benchmark ", highlight: false },
+      { text: "by ", highlight: false },
+      { text: "320bps.", highlight: false }
+    ],
+    step1: "Searching hybrid vector indices & reranking BM25...",
+    step2: "Cross-referencing verified provenance in Doc_#41...",
+    citations: [
+      { name: "EMEA_Q3_Disclosure.pdf", page: "p.14", match: "99.8%", isPdf: true },
+      { name: "FY26_KPI_Ledger.xlsx", page: "Row 84", match: "99.2%", isPdf: false }
+    ]
+  },
+  {
+    query: "Analyze Q3 expansion metrics against our FY26 goals",
+    tokens: [
+      { text: "Q3 ", highlight: false },
+      { text: "expansion ", highlight: false },
+      { text: "reached ", highlight: false },
+      { text: "142% ", highlight: true },
+      { text: "of ", highlight: false },
+      { text: "target ", highlight: false },
+      { text: "capacity, ", highlight: false },
+      { text: "driven ", highlight: false },
+      { text: "by ", highlight: false },
+      { text: "multi-tenant ", highlight: true },
+      { text: "enterprise ", highlight: false },
+      { text: "adoption.", highlight: false }
+    ],
+    step1: "Vector clustering & namespace filtering...",
+    step2: "Validating financial disclosures against FY26 roadmap...",
+    citations: [
+      { name: "FY26_Executive_Roadmap.pdf", page: "p.3", match: "99.5%", isPdf: true },
+      { name: "Global_Expansion_Q3.pdf", page: "p.28", match: "98.9%", isPdf: true }
+    ]
+  },
+  {
+    query: "What are the compliance rules for cross-border vectors?",
+    tokens: [
+      { text: "Vectors ", highlight: false },
+      { text: "must ", highlight: false },
+      { text: "maintain ", highlight: false },
+      { text: "strict ", highlight: false },
+      { text: "regional ", highlight: true },
+      { text: "isolation ", highlight: true },
+      { text: "with ", highlight: false },
+      { text: "zero-egress ", highlight: true },
+      { text: "encryption ", highlight: false },
+      { text: "and ", highlight: false },
+      { text: "GDPR-certified ", highlight: true },
+      { text: "tenant ", highlight: false },
+      { text: "hashing.", highlight: false }
+    ],
+    step1: "Extracting regulatory schemas from legal corpus...",
+    step2: "Cross-checking jurisdiction boundaries & encryption policies...",
+    citations: [
+      { name: "Enterprise_Data_Governance.pdf", page: "p.9", match: "99.9%", isPdf: true },
+      { name: "Security_Audit_Report.pdf", page: "p.42", match: "99.4%", isPdf: true }
+    ]
+  }
 ];
 
 const LandingPage = () => {
@@ -31,31 +83,50 @@ const LandingPage = () => {
 
   // Chat window interactive simulation state
   const [queryIndex, setQueryIndex] = useState(0);
-  const [typewriterText, setTypewriterText] = useState("Summarize EMEA operating profit margin benchmark");
-  const [isTyping, setIsTyping] = useState(false);
-  const [userQuery, setUserQuery] = useState("Summarize EMEA operating profit margin benchmark");
-  const [customInput, setCustomInput] = useState("");
-  const [isCustomMode, setIsCustomMode] = useState(false);
-  const [chatState, setChatState] = useState("ready"); // 'ready' | 'generating' | 'streaming' | 'completed'
-  const [stepText, setStepText] = useState("Grounding tokens and pruning unverified claims...");
+  const [typewriterText, setTypewriterText] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [userQuery, setUserQuery] = useState("");
+  const [chatState, setChatState] = useState("idle"); // 'idle' | 'typing' | 'generating' | 'streaming' | 'completed'
+  const [stepText, setStepText] = useState("");
   const [statusMsg, setStatusMsg] = useState("Assistant awaiting instruction...");
-  const [streamedWords, setStreamedWords] = useState(answerTokens);
-  const [citationsVisible, setCitationsVisible] = useState(true);
+  const [streamedWords, setStreamedWords] = useState([]);
+  const [citationsVisible, setCitationsVisible] = useState(false);
 
   const loopTimeoutRef = useRef(null);
   const streamIntervalRef = useRef(null);
+  const typeIntervalRef = useRef(null);
 
-  // Auto demonstration loop
-  const startGeneration = (query) => {
-    setUserQuery(query);
+  const currentScenario = demoScenarios[queryIndex] || demoScenarios[0];
+
+  // Typewriter effect — types query character by character
+  const startTypewriter = (query, onDone) => {
+    setChatState("typing");
+    setTypewriterText("");
+    let charIdx = 0;
+    clearInterval(typeIntervalRef.current);
+    typeIntervalRef.current = setInterval(() => {
+      if (charIdx < query.length) {
+        setTypewriterText(query.slice(0, charIdx + 1));
+        charIdx++;
+      } else {
+        clearInterval(typeIntervalRef.current);
+        onDone();
+      }
+    }, 32);
+  };
+
+  // Generation + streaming phase
+  const startGeneration = (scenario) => {
+    setUserQuery(scenario.query);
+    setTypewriterText(""); // Cleared immediately so input box is empty
     setChatState("generating");
-    setStepText("Searching hybrid vector indices & reranking BM25...");
+    setStepText(scenario.step1);
     setStatusMsg("Searching vector clusters...");
     setCitationsVisible(false);
     setStreamedWords([]);
 
     setTimeout(() => {
-      setStepText("Cross-referencing verified provenance in Doc_#41...");
+      setStepText(scenario.step2);
       setStatusMsg("Verifying cryptographic citations...");
     }, 700);
 
@@ -64,7 +135,6 @@ const LandingPage = () => {
     }, 1300);
 
     setTimeout(() => {
-      // Start streaming answer words
       setChatState("streaming");
       setStatusMsg("Grounded Answer generated (210ms)");
       let wordIdx = 0;
@@ -72,8 +142,8 @@ const LandingPage = () => {
 
       clearInterval(streamIntervalRef.current);
       streamIntervalRef.current = setInterval(() => {
-        if (wordIdx < answerTokens.length) {
-          wordsAcc.push(answerTokens[wordIdx]);
+        if (wordIdx < scenario.tokens.length) {
+          wordsAcc.push(scenario.tokens[wordIdx]);
           setStreamedWords([...wordsAcc]);
           wordIdx++;
         } else {
@@ -82,27 +152,58 @@ const LandingPage = () => {
           setTimeout(() => {
             setCitationsVisible(true);
           }, 200);
+
+          // Auto-restart with next query after 4 seconds of reading time
+          loopTimeoutRef.current = setTimeout(() => {
+            const nextIdx = (queryIndex + 1) % demoScenarios.length;
+            setQueryIndex(nextIdx);
+            runDemo(nextIdx);
+          }, 4000);
         }
-      }, 50);
+      }, 45);
     }, 1800);
   };
 
-  const handleManualSubmit = (e) => {
-    if (e) e.preventDefault();
-    const query = customInput.trim() || typewriterText || sampleQueries[0];
-    setCustomInput("");
-    setIsCustomMode(false);
-    startGeneration(query);
+  // Full demo cycle: type query → submit → generate → stream → repeat
+  const runDemo = (idx) => {
+    const scenario = demoScenarios[idx];
+    setUserQuery("");
+    setTypewriterText("");
+    setCitationsVisible(false);
+    setStreamedWords([]);
+    setChatState("idle");
+    setStatusMsg("Assistant awaiting instruction...");
+
+    // Small pause before typing starts
+    setTimeout(() => {
+      startTypewriter(scenario.query, () => {
+        // Brief pause after typing completes, then simulate clicking submit button
+        setIsSubmitting(true);
+        setTimeout(() => {
+          setIsSubmitting(false);
+          startGeneration(scenario);
+        }, 300);
+      });
+    }, 400);
   };
+
+  // Start auto-demo loop on mount
+  useEffect(() => {
+    runDemo(0);
+    return () => {
+      clearInterval(streamIntervalRef.current);
+      clearInterval(typeIntervalRef.current);
+      clearTimeout(loopTimeoutRef.current);
+    };
+  }, []);
 
   const handleReplay = () => {
     clearInterval(streamIntervalRef.current);
+    clearInterval(typeIntervalRef.current);
     clearTimeout(loopTimeoutRef.current);
-    const nextIdx = (queryIndex + 1) % sampleQueries.length;
+    const nextIdx = (queryIndex + 1) % demoScenarios.length;
     setQueryIndex(nextIdx);
-    const nextQuery = sampleQueries[nextIdx];
-    setTypewriterText(nextQuery);
-    startGeneration(nextQuery);
+    runDemo(nextIdx);
   };
 
   return (
@@ -111,18 +212,10 @@ const LandingPage = () => {
       <header className="w-full sticky top-0 z-50 backdrop-blur-md bg-brand-ice/90 border-b border-brand-iceBorder">
         <div className="max-w-7xl mx-auto px-6 lg:px-12 h-20 flex items-center justify-between">
           {/* Brand Logo */}
-          <Link to="/" className="flex items-center gap-3 group" data-purpose="brand-logo">
-            <div className="w-10 h-10 rounded-2xl bg-brand-blue flex items-center justify-center text-white shadow-md shadow-brand-blue/30 group-hover:scale-105 transition-transform duration-300">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" viewBox="0 0 24 24">
-                <path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 14a4 4 0 1 1 4-4 4 4 0 0 1-4 4z"></path>
-                <path d="M12 6v2m0 8v2M6 12H4m16 0h-2"></path>
-              </svg>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-xl font-extrabold tracking-tight text-brand-blue flex items-center gap-1">
-                BEYOND <span className="text-slate-900 font-bold">AI</span>
-              </span>
-            </div>
+          <Link to="/" className="flex items-center group" data-purpose="brand-logo">
+            <span className="text-2xl font-black tracking-tight text-brand-blue hover:opacity-90 transition-opacity">
+              Knowora
+            </span>
           </Link>
 
           {/* Primary Navigation Links */}
@@ -169,7 +262,7 @@ const LandingPage = () => {
           <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[400px] bg-blue-200/40 rounded-full blur-3xl pointer-events-none -z-10"></div>
           
           <div className="max-w-7xl mx-auto px-6 lg:px-12">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-center">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-start">
               {/* Hero Left Column: Headline and Details */}
               <div className="lg:col-span-6 flex flex-col items-start" data-purpose="hero-copy">
                 {/* Massive Display Typography directly matching reference font & style */}
@@ -182,7 +275,7 @@ const LandingPage = () => {
                 {/* Subtitle and Description */}
                 <div className="mb-4">
                   <span className="text-lg sm:text-xl font-bold text-slate-800 tracking-normal block">
-                    Beyond Answers, Into Verified Intelligence.
+                    Smart Retrieval. Smarter Conversations.
                   </span>
                 </div>
                 <p className="text-base sm:text-lg text-slate-600 max-w-xl leading-relaxed mb-9">
@@ -195,7 +288,7 @@ const LandingPage = () => {
                     to="/register"
                     className="px-8 py-4 rounded-full bg-brand-blue text-white font-bold text-base shadow-pill hover:bg-brand-blueDark hover:scale-[1.02] transition-all duration-200 flex items-center justify-center gap-2"
                   >
-                    <span>Start Free Trial</span>
+                    <span>Start</span>
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path d="M14 5l7 7m0 0l-7 7m7-7H3" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path>
                     </svg>
@@ -220,7 +313,7 @@ const LandingPage = () => {
               </div>
 
               {/* Hero Right Column: Tall Modern AI Chat Window Preview */}
-              <div className="lg:col-span-6 relative" data-purpose="hero-media-showcase">
+              <div className="lg:col-span-6 relative lg:-mt-4" data-purpose="hero-media-showcase">
                 <div className="relative bg-white rounded-[36px] p-6 lg:p-7 shadow-soft-card border border-brand-iceBorder/80 transition-all duration-300 min-h-[540px] flex flex-col justify-between overflow-hidden">
                   
                   {/* Chat Window Header with Status & Replay Button */}
@@ -233,7 +326,7 @@ const LandingPage = () => {
                       </div>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-slate-900">Beyond Synthesis Engine</span>
+                          <span className="text-xs font-bold text-slate-900">Knowora Synthesis Engine</span>
                           <span className={`w-2 h-2 rounded-full ${chatState === 'ready' || chatState === 'completed' ? 'bg-emerald-500 status-pulse' : 'bg-brand-blue status-pulse'}`}></span>
                         </div>
                         <p className="text-[11px] text-slate-400 font-medium">{statusMsg}</p>
@@ -255,11 +348,13 @@ const LandingPage = () => {
                   {/* Chat Body: Conversational Dialogue Stream */}
                   <div className="flex-grow py-5 space-y-4 overflow-y-auto">
                     {/* User Message Bubble */}
-                    <div className="flex justify-end transition-all duration-300 animate-fadeInUp">
-                      <div className="bg-brand-blue text-white rounded-2xl rounded-tr-sm px-4 py-2.5 max-w-[85%] text-xs sm:text-sm font-medium shadow-sm">
-                        {userQuery}
+                    {userQuery && (
+                      <div className="flex justify-end transition-all duration-300 animate-fadeInUp">
+                        <div className="bg-brand-blue text-white rounded-2xl rounded-tr-sm px-4 py-2.5 max-w-[85%] text-xs sm:text-sm font-medium shadow-sm">
+                          {userQuery}
+                        </div>
                       </div>
-                    </div>
+                    )}
 
                     {/* AI Generating State */}
                     {chatState === 'generating' && (
@@ -284,7 +379,7 @@ const LandingPage = () => {
                     )}
 
                     {/* Grounded AI Response Message Container */}
-                    {(chatState === 'streaming' || chatState === 'completed' || chatState === 'ready') && (
+                    {(chatState === 'streaming' || chatState === 'completed') && (
                       <div className="flex items-start gap-3 transition-opacity duration-300 animate-fadeInUp">
                         <div className="w-8 h-8 rounded-full bg-brand-blue text-white flex items-center justify-center shrink-0 shadow-sm font-black text-xs">
                           AI
@@ -306,7 +401,7 @@ const LandingPage = () => {
                           </p>
 
                           {/* Verified Provenance Citations Footer */}
-                          {citationsVisible && (
+                          {citationsVisible && currentScenario.citations && (
                             <div className="pt-3 border-t border-brand-iceBorder transition-opacity duration-300 animate-fadeInUp">
                               <div className="flex items-center justify-between mb-2">
                                 <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
@@ -315,23 +410,20 @@ const LandingPage = () => {
                                   </svg>
                                   Verified Provenance
                                 </span>
-                                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">99.8% Match</span>
+                                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                                  {currentScenario.citations[0]?.match || '99.8% Match'}
+                                </span>
                               </div>
                               <div className="flex flex-wrap gap-2 text-[11px]">
-                                <span className="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-brand-iceBorder text-slate-700 font-medium shadow-2xs hover:border-brand-blue cursor-pointer transition-colors">
-                                  <svg className="w-3.5 h-3.5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
-                                  </svg>
-                                  EMEA_Q3_Disclosure.pdf
-                                  <span className="text-slate-400 font-mono text-[10px]">p.14</span>
-                                </span>
-                                <span className="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-brand-iceBorder text-slate-700 font-medium shadow-2xs hover:border-brand-blue cursor-pointer transition-colors">
-                                  <svg className="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
-                                  </svg>
-                                  FY26_KPI_Ledger.xlsx
-                                  <span className="text-slate-400 font-mono text-[10px]">Row 84</span>
-                                </span>
+                                {currentScenario.citations.map((c, i) => (
+                                  <span key={i} className="inline-flex items-center gap-1 bg-white px-2.5 py-1 rounded-lg border border-brand-iceBorder text-slate-700 font-medium shadow-2xs hover:border-brand-blue cursor-pointer transition-colors">
+                                    <svg className={`w-3.5 h-3.5 ${c.isPdf ? 'text-rose-500' : 'text-emerald-600'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                      <path d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2"></path>
+                                    </svg>
+                                    {c.name}
+                                    <span className="text-slate-400 font-mono text-[10px]">{c.page}</span>
+                                  </span>
+                                ))}
                               </div>
                             </div>
                           )}
@@ -340,13 +432,9 @@ const LandingPage = () => {
                     )}
                   </div>
 
-                  {/* BOTTOM: Interactive Prompt Input Bar (ChatGPT style) */}
+                  {/* BOTTOM: Auto-Typing Prompt Display Bar */}
                   <div className="pt-3 border-t border-slate-100" data-purpose="ai-prompt-input-wrapper">
-                    <form
-                      onSubmit={handleManualSubmit}
-                      className="relative flex items-center bg-brand-ice/70 hover:bg-brand-ice transition-colors rounded-full border border-brand-iceBorder px-4 py-2.5 shadow-inner focus-within:ring-2 focus-within:ring-brand-blue focus-within:border-brand-blue focus-within:bg-white transition-all group"
-                      onClick={() => setIsCustomMode(true)}
-                    >
+                    <div className="relative flex items-center bg-brand-ice/70 rounded-full border border-brand-iceBorder px-4 py-2.5 shadow-inner">
                       {/* Leading AI Spark Icon */}
                       <div className="w-7 h-7 rounded-full bg-brand-blue/10 text-brand-blue flex items-center justify-center shrink-0 mr-2.5">
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -354,40 +442,45 @@ const LandingPage = () => {
                         </svg>
                       </div>
 
-                      {/* Input / Typing Field */}
+                      {/* Auto-Typing Display */}
                       <div className="flex-grow min-w-0 pr-2">
-                        {isCustomMode ? (
-                          <input
-                            autoFocus
-                            type="text"
-                            value={customInput}
-                            onChange={(e) => setCustomInput(e.target.value)}
-                            placeholder="Ask anything across enterprise docs..."
-                            className="w-full bg-transparent border-0 p-0 text-xs sm:text-sm font-semibold text-slate-800 focus:ring-0 focus:outline-none placeholder-slate-400"
-                          />
-                        ) : (
+                        {typewriterText ? (
                           <div className="text-xs sm:text-sm font-semibold text-slate-800 truncate select-none">
                             <span>{typewriterText}</span>
                             <span className="typewriter-cursor"></span>
                           </div>
+                        ) : (
+                          <div className="text-xs sm:text-sm font-medium text-slate-400 select-none truncate">
+                            {chatState === 'generating'
+                              ? 'Searching knowledge corpus & reranking vectors...'
+                              : chatState === 'streaming'
+                              ? 'Synthesizing verified grounded answer...'
+                              : chatState === 'completed'
+                              ? 'Answer grounded with verified citations.'
+                              : 'Ask anything across enterprise docs...'}
+                          </div>
                         )}
                       </div>
 
-                      {/* Action / Submit Button */}
-                      <button
-                        type="submit"
-                        className="w-8 h-8 rounded-full bg-brand-blue hover:bg-brand-blueDark text-white flex items-center justify-center shadow-md hover:scale-105 active:scale-90 transition-all duration-200 shrink-0 group-focus-within:ring-2 ring-brand-lime"
-                        title="Send Query"
+                      {/* Send Indicator Button with auto-click animation */}
+                      <div
+                        className={`w-8 h-8 rounded-full flex items-center justify-center shadow-md shrink-0 transition-all duration-200 ${
+                          isSubmitting
+                            ? 'scale-90 bg-brand-blueDark ring-4 ring-brand-blue/30 text-white shadow-inner'
+                            : chatState === 'generating' || chatState === 'streaming'
+                            ? 'bg-brand-blue/30 text-white/70'
+                            : 'bg-brand-blue text-white shadow-pill'
+                        }`}
                       >
-                        <svg className="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 12h14M12 5l7 7-7 7"></path>
                         </svg>
-                      </button>
-                    </form>
+                      </div>
+                    </div>
 
                     <div className="flex items-center justify-between px-3 mt-2 text-[10px] text-slate-400 font-medium">
                       <span>Deterministic RAG • Zero hallucination</span>
-                      <span>Press ↵ to send</span>
+                      <span>Automated demonstration</span>
                     </div>
                   </div>
 
@@ -406,7 +499,7 @@ const LandingPage = () => {
                 Architectural Pipeline
               </div>
               <h2 className="font-display text-4xl lg:text-5xl text-brand-blue font-bold tracking-tight">
-                How Beyond RAG Operates
+                How Knowora RAG Operates
               </h2>
               <p className="text-slate-600 mt-4 text-base">
                 Engineered specifically to avoid model hallucinations through deterministic vector retrieval and context synthesis.
@@ -566,11 +659,8 @@ const LandingPage = () => {
           <div className="grid grid-cols-1 md:grid-cols-5 gap-10 mb-12">
             {/* Col 1: Brand Info */}
             <div className="md:col-span-2">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="w-8 h-8 rounded-xl bg-brand-blue flex items-center justify-center text-white font-black text-sm">
-                  K
-                </div>
-                <span className="text-lg font-bold text-brand-blue tracking-tight">Knowora RAG</span>
+              <div className="flex items-center mb-4">
+                <span className="text-xl font-black text-brand-blue tracking-tight">Knowora</span>
               </div>
               <p className="text-slate-500 text-sm max-w-sm mb-6 leading-relaxed">
                 The next-generation retrieval-augmented intelligence platform for modern engineering, legal, and operational enterprise teams.
