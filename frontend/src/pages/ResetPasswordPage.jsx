@@ -3,7 +3,6 @@ import { useLocation, useNavigate, Link } from 'react-router-dom';
 import AuthLayout from '../layouts/AuthLayout';
 import OTPInput from '../components/auth/OTPInput';
 import { authService } from '../services/authService';
-import { getPasswordStrength } from '../utils/validation';
 import confetti from 'canvas-confetti';
 import { Lock, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2, RotateCcw, ArrowRight } from 'lucide-react';
 
@@ -23,9 +22,8 @@ const ResetPasswordPage = () => {
   const [loading, setLoading] = useState(false);
   const [countdown, setCountdown] = useState(60);
   const [error, setError] = useState('');
+  const [infoMessage, setInfoMessage] = useState(location.state?.feedbackMessage || 'Verification code sent. Please check your inbox.');
   const [success, setSuccess] = useState(false);
-
-  const passwordStrength = getPasswordStrength(newPassword);
 
   useEffect(() => {
     if (!email) {
@@ -124,9 +122,16 @@ const ResetPasswordPage = () => {
       if (res.success) {
         setCountdown(60);
         setOtp(['', '', '', '']);
+        setInfoMessage('Verification code sent. Please check your inbox.');
+      } else {
+        setError(res.message || 'Unable to send verification email. Please try again later.');
       }
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Failed to resend code.');
+      if (err.response?.status === 404 || err.response?.data?.message?.toLowerCase().includes('user not found')) {
+        setError('User not found. Please check your email address.');
+      } else {
+        setError(err.response?.data?.message || err.message || 'Unable to send verification email. Please try again later.');
+      }
     }
   };
 
@@ -143,6 +148,13 @@ const ResetPasswordPage = () => {
         <div className="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 font-medium">
           <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-500" />
           <span>{error}</span>
+        </div>
+      )}
+
+      {infoMessage && !error && step === 1 && (
+        <div className="mb-4 p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs flex items-center gap-2.5 font-medium">
+          <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-blue-600" />
+          <span>{infoMessage}</span>
         </div>
       )}
 
@@ -225,20 +237,6 @@ const ResetPasswordPage = () => {
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
-
-            {newPassword && (
-              <div className="mt-2 space-y-1">
-                <div className="w-full h-1.5 bg-brand-iceBorder rounded-full overflow-hidden">
-                  <div
-                    className={`h-full ${passwordStrength.score >= 3 ? 'bg-emerald-500' : passwordStrength.score === 2 ? 'bg-amber-400' : 'bg-rose-500'} transition-all duration-300`}
-                    style={{ width: passwordStrength.width }}
-                  />
-                </div>
-                <div className="text-[11px] text-slate-500 font-medium">
-                  Strength: <strong className="text-slate-800">{passwordStrength.label}</strong>
-                </div>
-              </div>
-            )}
           </div>
 
           <div>

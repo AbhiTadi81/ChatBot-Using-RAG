@@ -20,6 +20,7 @@ const VerifyOTPPage = () => {
   const [resending, setResending] = useState(false);
   const [countdown, setCountdown] = useState(60);
   const [error, setError] = useState('');
+  const [infoMessage, setInfoMessage] = useState(location.state?.feedbackMessage || 'Verification code sent. Please check your inbox.');
   const [success, setSuccess] = useState(false);
 
   useEffect(() => {
@@ -84,13 +85,14 @@ const VerifyOTPPage = () => {
     try {
       const res = await authService.resendOTP({ email, purpose: 'verification' });
       if (res.success) {
+        setInfoMessage('Verification code sent. Please check your inbox.');
         setCountdown(60);
         setOtp(['', '', '', '']);
       } else {
-        setError(res.message || 'Failed to resend code.');
+        setError(res.message || 'Unable to send verification email. Please try again later.');
       }
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Could not resend verification code.');
+      setError(err.response?.data?.message || 'Unable to send verification email. Please try again later.');
     } finally {
       setResending(false);
     }
@@ -99,7 +101,7 @@ const VerifyOTPPage = () => {
   return (
     <AuthLayout
       title="Verify Your Email"
-      subtitle={`We have dispatched a 4-digit code to ${email}`}
+      subtitle={`Enter the 4-digit code sent to ${email}`}
     >
       {success ? (
         <div className="text-center py-8 space-y-4">
@@ -120,6 +122,13 @@ const VerifyOTPPage = () => {
             <div className="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 font-medium">
               <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-500" />
               <span>{error}</span>
+            </div>
+          )}
+
+          {infoMessage && !error && (
+            <div className="mb-4 p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs flex items-center gap-2.5 font-medium">
+              <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-blue-600" />
+              <span>{infoMessage}</span>
             </div>
           )}
 

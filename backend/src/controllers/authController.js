@@ -28,10 +28,16 @@ class AuthController {
         passwordHash
       });
 
-      // Send email via Mailjet
-      await mailService.sendVerificationOTP(normalizedEmail, name.trim(), otp);
+      // Send email via Mailjet or SMTP
+      const mailResult = await mailService.sendVerificationOTP(normalizedEmail, name.trim(), otp);
 
-      return sendSuccess(res, 201, 'Registration successful. A 4-digit verification code has been sent to your email.', {
+      if (!mailResult.success) {
+        // Rollback / clean up OTP record so we don't leave a misleading active OTP
+        await OTP.deleteMany({ email: normalizedEmail, purpose: 'verification' });
+        return sendError(res, 503, 'Unable to send verification email. Please try again later.');
+      }
+
+      return sendSuccess(res, 201, 'Verification code sent. Please check your inbox.', {
         email: normalizedEmail,
         name: name.trim()
       });
@@ -102,11 +108,15 @@ class AuthController {
 
       if (purpose === 'password_reset') {
         if (!user) {
-          return sendError(res, 404, 'User not found. Please check your email.');
+          return sendError(res, 404, 'User not found. Please check your email address.');
         }
         const otp = await otpService.createOTP(normalizedEmail, 'password_reset');
-        await mailService.sendPasswordResetOTP(normalizedEmail, user.name, otp);
-        return sendSuccess(res, 200, 'A new 4-digit verification code has been dispatched to your email.');
+        const mailResult = await mailService.sendPasswordResetOTP(normalizedEmail, user.name, otp);
+        if (!mailResult.success) {
+          await OTP.deleteMany({ email: normalizedEmail, purpose: 'password_reset' });
+          return sendError(res, 503, 'Unable to send verification email. Please try again later.');
+        }
+        return sendSuccess(res, 200, 'Verification code sent. Please check your inbox.');
       }
 
       // purpose === 'verification'
@@ -116,9 +126,13 @@ class AuthController {
 
       const otp = await otpService.createOTP(normalizedEmail, 'verification');
       const recipientName = user?.name || 'there';
-      await mailService.sendVerificationOTP(normalizedEmail, recipientName, otp);
+      const mailResult = await mailService.sendVerificationOTP(normalizedEmail, recipientName, otp);
+      if (!mailResult.success) {
+        await OTP.deleteMany({ email: normalizedEmail, purpose: 'verification' });
+        return sendError(res, 503, 'Unable to send verification email. Please try again later.');
+      }
 
-      return sendSuccess(res, 200, 'A new 4-digit verification code has been dispatched to your email.');
+      return sendSuccess(res, 200, 'Verification code sent. Please check your inbox.');
     } catch (error) {
       return sendError(res, 400, error.message);
     }
@@ -177,13 +191,18 @@ class AuthController {
       const user = await User.findOne({ email: normalizedEmail });
 
       if (!user) {
-        return sendError(res, 404, 'User not found. Please check your email.');
+        return sendError(res, 404, 'User not found. Please check your email address.');
       }
 
       const otp = await otpService.createOTP(normalizedEmail, 'password_reset');
-      await mailService.sendPasswordResetOTP(normalizedEmail, user.name, otp);
+      const mailResult = await mailService.sendPasswordResetOTP(normalizedEmail, user.name, otp);
 
-      return sendSuccess(res, 200, 'A 4-digit password reset code has been sent to your email.');
+      if (!mailResult.success) {
+        await OTP.deleteMany({ email: normalizedEmail, purpose: 'password_reset' });
+        return sendError(res, 503, 'Unable to send verification email. Please try again later.');
+      }
+
+      return sendSuccess(res, 200, 'Verification code sent. Please check your inbox.');
     } catch (error) {
       return sendError(res, 400, error.message);
     }
@@ -196,7 +215,7 @@ class AuthController {
 
       const user = await User.findOne({ email: normalizedEmail });
       if (!user) {
-        return sendError(res, 404, 'User not found. Please check your email.');
+        return sendError(res, 404, 'User not found. Please check your email address.');
       }
 
       const result = await otpService.verifyOTP(normalizedEmail, otp, 'password_reset');
@@ -243,7 +262,7 @@ class AuthController {
 
       const user = await User.findOne({ email: decoded.email });
       if (!user) {
-        return sendError(res, 404, 'User not found. Please check your email.');
+        return sendError(res, 404, 'User not found. Please check your email address.');
       }
 
       const salt = await bcrypt.genSalt(10);

@@ -28,7 +28,7 @@ const LoginPage = () => {
     setError('');
 
     if (!validateEmail(formData.email)) {
-      setError('Please provide a valid email address.');
+      setError('Please enter a valid email address.');
       return;
     }
     if (!formData.password) {

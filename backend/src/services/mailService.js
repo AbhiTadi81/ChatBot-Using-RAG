@@ -1,7 +1,7 @@
-const mailjetClient = require('../config/mailjet');
+const { smtpTransporter, mailjetClient, maskEmail } = require('../config/emailTransporter');
 const env = require('../config/environment');
 
-const generateEmailTemplate = ({ title, preheader, bodyHtml, otpCode, footerNote }) => {
+const generateEmailTemplate = ({ title, heading, bodyText, otpCode, ctaButton, footerNote }) => {
   return `
 <!DOCTYPE html>
 <html lang="en">
@@ -9,256 +9,282 @@ const generateEmailTemplate = ({ title, preheader, bodyHtml, otpCode, footerNote
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${title}</title>
-  <style>
-    body {
-      margin: 0;
-      padding: 0;
-      background-color: #0b0c14;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-      color: #e2e8f0;
-    }
-    .wrapper {
-      width: 100%;
-      background-color: #0b0c14;
-      padding: 40px 0;
-    }
-    .container {
-      max-width: 540px;
-      margin: 0 auto;
-      background: linear-gradient(180deg, #161828 0%, #10111b 100%);
-      border: 1px solid rgba(112, 75, 235, 0.25);
-      border-radius: 16px;
-      overflow: hidden;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
-    }
-    .header {
-      padding: 32px 32px 24px;
-      text-align: center;
-      background: linear-gradient(135deg, rgba(86, 86, 232, 0.15) 0%, rgba(112, 75, 235, 0.1) 100%);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    }
-    .logo-badge {
-      display: inline-block;
-      padding: 8px 16px;
-      background: linear-gradient(135deg, #5656E8 0%, #704BEB 100%);
-      color: #ffffff;
-      font-weight: 700;
-      font-size: 14px;
-      letter-spacing: 1px;
-      border-radius: 20px;
-      margin-bottom: 12px;
-      text-transform: uppercase;
-    }
-    .brand-title {
-      color: #ffffff;
-      font-size: 22px;
-      font-weight: 700;
-      margin: 0;
-      letter-spacing: -0.5px;
-    }
-    .tagline {
-      color: #DADAFB;
-      font-size: 13px;
-      margin-top: 4px;
-      opacity: 0.85;
-    }
-    .content {
-      padding: 32px;
-      line-height: 1.6;
-    }
-    .otp-box {
-      margin: 28px 0;
-      text-align: center;
-      background: rgba(86, 86, 232, 0.08);
-      border: 1px dashed rgba(112, 75, 235, 0.4);
-      border-radius: 12px;
-      padding: 24px;
-    }
-    .otp-code {
-      font-size: 38px;
-      font-weight: 800;
-      letter-spacing: 12px;
-      color: #ffffff;
-      font-family: 'Courier New', Courier, monospace;
-      text-shadow: 0 0 20px rgba(86, 86, 232, 0.8);
-    }
-    .otp-expiry {
-      font-size: 13px;
-      color: #94a3b8;
-      margin-top: 8px;
-    }
-    .footer {
-      padding: 24px 32px;
-      text-align: center;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-      background-color: #0d0e17;
-      font-size: 12px;
-      color: #64748b;
-    }
-  </style>
 </head>
-<body>
-  <div class="wrapper">
-    <div class="container">
-      <div class="header">
-        <div class="logo-badge">Beyond Intelligence</div>
-        <h1 class="brand-title">Beyond Answers, Into Intelligence.</h1>
-        <div class="tagline">Smart Retrieval. Smarter Conversations.</div>
-      </div>
-      <div class="content">
-        ${bodyHtml}
-        ${otpCode ? `
-        <div class="otp-box">
-          <div style="font-size: 12px; text-transform: uppercase; color: #a5b4fc; letter-spacing: 1px; margin-bottom: 8px;">Your Verification Code</div>
-          <div class="otp-code">${otpCode}</div>
-          <div class="otp-expiry">Valid for ${env.OTP_EXPIRY_MINUTES} minutes. Never share this code with anyone.</div>
-        </div>
-        ` : ''}
-        ${footerNote || ''}
-      </div>
-      <div class="footer">
-        <p>&copy; ${new Date().getFullYear()} Beyond Intelligence. All rights reserved.</p>
-        <p>This is a secure transactional message regarding your account.</p>
-      </div>
-    </div>
-  </div>
+<body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f8fafc; padding: 40px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" style="max-width: 460px; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 32px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.04); text-align: left;">
+          <!-- Brand Header -->
+          <tr>
+            <td style="padding-bottom: 24px;">
+              <span style="font-size: 20px; font-weight: 700; color: #2D32FA; letter-spacing: -0.5px;">Knowora</span>
+            </td>
+          </tr>
+          
+          <!-- Heading -->
+          ${heading ? `
+          <tr>
+            <td style="padding-bottom: 12px;">
+              <h1 style="margin: 0; font-size: 18px; font-weight: 600; color: #0f172a;">${heading}</h1>
+            </td>
+          </tr>
+          ` : ''}
+
+          <!-- Body Text -->
+          <tr>
+            <td style="font-size: 14px; line-height: 1.6; color: #475569; padding-bottom: 20px;">
+              ${bodyText}
+            </td>
+          </tr>
+
+          <!-- OTP Code Box -->
+          ${otpCode ? `
+          <tr>
+            <td style="padding-bottom: 20px;">
+              <div style="background-color: #f1f5f9; border-radius: 8px; padding: 18px; text-align: center;">
+                <div style="font-size: 32px; font-weight: 700; letter-spacing: 6px; color: #0f172a; font-family: 'SF Mono', Monaco, Consolas, monospace;">${otpCode}</div>
+                <div style="font-size: 12px; color: #64748b; margin-top: 6px;">Expires in ${env.OTP_EXPIRY_MINUTES} minutes</div>
+              </div>
+            </td>
+          </tr>
+          ` : ''}
+
+          <!-- CTA Button (for Welcome email) -->
+          ${ctaButton ? `
+          <tr>
+            <td align="center" style="padding-bottom: 24px;">
+              <a href="${ctaButton.url}" style="display: inline-block; background-color: #2D32FA; color: #ffffff; font-size: 14px; font-weight: 600; text-decoration: none; padding: 10px 24px; border-radius: 8px;">
+                ${ctaButton.label}
+              </a>
+            </td>
+          </tr>
+          ` : ''}
+
+          <!-- Minimal Subtitle / Note -->
+          <tr>
+            <td style="font-size: 13px; color: #94a3b8; line-height: 1.5; padding-bottom: 20px;">
+              ${footerNote || "If you didn't request this code, you can safely ignore this email."}
+            </td>
+          </tr>
+
+          <!-- Minimal Footer -->
+          <tr>
+            <td style="border-top: 1px solid #f1f5f9; padding-top: 16px; font-size: 12px; color: #94a3b8; text-align: center;">
+              &copy; ${new Date().getFullYear()} Knowora. All rights reserved.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>
   `;
 };
 
 class MailService {
-  async sendMailjetMessage({ toEmail, toName, subject, htmlContent }) {
-    if (!mailjetClient) {
-      console.log(`[Mailjet Dev Mode] Mocking email delivery to ${toEmail} | Subject: "${subject}"`);
-      return { success: true, mode: 'dev_mock' };
+  /**
+   * Internal sender that executes delivery and logs structured security audit trails.
+   */
+  async sendEmail({ toEmail, toName, subject, htmlContent, textContent, workflow = 'Authentication' }) {
+    const timestamp = new Date().toISOString();
+    const maskedTo = maskEmail(toEmail);
+    const senderEmail = env.SMTP_FROM || env.MAILJET_SENDER_EMAIL || 'noreply@beyondintelligence.ai';
+    const senderName = env.MAILJET_SENDER_NAME || 'Knowora Platform';
+
+    console.log(`\n================ EMAIL DELIVERY ATTEMPT ================`);
+    console.log(`Workflow:  ${workflow}`);
+    console.log(`Recipient: ${maskedTo}`);
+    console.log(`Subject:   ${subject}`);
+    console.log(`Timestamp: ${timestamp}`);
+
+    let deliverySuccess = false;
+    let providerName = 'None';
+    let messageId = null;
+    let lastError = null;
+
+    // 1. Primary Strategy: Try SMTP (Nodemailer)
+    if (smtpTransporter) {
+      providerName = env.EMAIL_SERVICE === 'gmail' ? 'Gmail SMTP' : (env.SMTP_HOST ? 'SMTP' : 'Mailjet SMTP');
+      try {
+        const info = await smtpTransporter.sendMail({
+          from: `"${senderName}" <${senderEmail}>`,
+          to: toName ? `"${toName}" <${toEmail}>` : toEmail,
+          subject,
+          text: textContent,
+          html: htmlContent
+        });
+
+        if (info && info.accepted && info.accepted.length > 0) {
+          deliverySuccess = true;
+          messageId = info.messageId;
+          console.log(`Status:    ACCEPTED`);
+          console.log(`Provider:  ${providerName}`);
+          console.log(`Message ID:${messageId}`);
+          console.log(`========================================================\n`);
+          return { success: true, provider: providerName, messageId };
+        } else {
+          lastError = new Error(`Recipient rejected by SMTP server: ${JSON.stringify(info.rejected)}`);
+        }
+      } catch (smtpErr) {
+        lastError = smtpErr;
+        console.warn(`[SMTP Delivery Warning] ${smtpErr.message}. Attempting secondary provider if available...`);
+      }
     }
 
-    try {
-      const request = mailjetClient.post('send', { version: 'v3.1' }).request({
-        Messages: [
-          {
-            From: {
-              Email: env.MAILJET_SENDER_EMAIL,
-              Name: env.MAILJET_SENDER_NAME
-            },
-            To: [
-              {
-                Email: toEmail,
-                Name: toName || toEmail
-              }
-            ],
-            Subject: subject,
-            HTMLPart: htmlContent
-          }
-        ]
-      });
+    // 2. Secondary Strategy: Try Mailjet Official API if SMTP was not used or failed
+    if (!deliverySuccess && mailjetClient) {
+      providerName = 'Mailjet API';
+      try {
+        const request = mailjetClient.post('send', { version: 'v3.1' }).request({
+          Messages: [
+            {
+              From: {
+                Email: senderEmail,
+                Name: senderName
+              },
+              To: [
+                {
+                  Email: toEmail,
+                  Name: toName || toEmail
+                }
+              ],
+              Subject: subject,
+              TextPart: textContent,
+              HTMLPart: htmlContent
+            }
+          ]
+        });
 
-      const result = await request;
-      console.log(`[Mailjet] Successfully dispatched email to ${toEmail}`);
-      return { success: true, data: result.body };
-    } catch (error) {
-      console.error(`[Mailjet] Delivery failed to ${toEmail}: ${error.statusCode || ''} - ${error.message}`);
-      // Return safe failure status without crashing caller
-      return {
-        success: false,
-        error: error.message,
-        statusCode: error.statusCode
-      };
+        const result = await request;
+        const msg = result.body?.Messages?.[0];
+        if (msg && msg.Status === 'success') {
+          deliverySuccess = true;
+          messageId = msg.To?.[0]?.MessageID || 'mailjet-ack';
+          console.log(`Status:    ACCEPTED`);
+          console.log(`Provider:  ${providerName}`);
+          console.log(`Message ID:${messageId}`);
+          console.log(`========================================================\n`);
+          return { success: true, provider: providerName, messageId };
+        } else {
+          lastError = new Error(msg?.Errors?.[0]?.ErrorMessage || `Mailjet returned status: ${msg?.Status}`);
+        }
+      } catch (mjErr) {
+        lastError = mjErr;
+      }
     }
+
+    // 3. Fallback for Local Development Mode (when no real email keys configured)
+    if (!deliverySuccess && !smtpTransporter && !mailjetClient && env.NODE_ENV === 'development') {
+      console.log(`Status:    SIMULATED (Development Logger Mode)`);
+      console.log(`Reason:    No SMTP or Mailjet credentials supplied in .env`);
+      console.log(`========================================================\n`);
+      return { success: true, provider: 'DevMock', messageId: `mock_${Date.now()}` };
+    }
+
+    // 4. Record Failure
+    console.log(`Status:    FAILED`);
+    console.log(`Provider:  ${providerName}`);
+    console.log(`Reason:    ${lastError?.message || 'Email delivery failed'}`);
+    console.log(`========================================================\n`);
+
+    return {
+      success: false,
+      provider: providerName,
+      error: lastError?.message || 'Email delivery provider rejected message'
+    };
   }
 
+  /**
+   * Account registration / verification OTP email.
+   * Subject: "Your Account Verification Code"
+   */
   async sendVerificationOTP(email, name, otp) {
-    const subject = 'Verify Your Email Address - Beyond Intelligence';
-    const bodyHtml = `
-      <h2 style="color: #ffffff; font-size: 20px; margin-top: 0;">Welcome, ${name}!</h2>
-      <p style="color: #cbd5e1; font-size: 15px;">
-        Thank you for joining <strong>Beyond Intelligence</strong>. To activate your account and access your AI RAG workspace, please enter the four-digit verification code below:
-      </p>
-    `;
-    const footerNote = `
-      <p style="color: #94a3b8; font-size: 13px;">
-        If you did not create an account with Beyond Intelligence, you can safely ignore this email.
-      </p>
-    `;
+    const subject = 'Your Account Verification Code';
+    const heading = 'Verify your email address';
+    const bodyText = `Welcome to Knowora. Please enter this verification code to activate your account and start exploring your workspace.`;
 
     const htmlContent = generateEmailTemplate({
-      title: 'Verify Your Email',
-      bodyHtml,
+      title: 'Verify Your Account',
+      heading,
+      bodyText,
       otpCode: otp,
-      footerNote
+      footerNote: "If you didn't create an account with Knowora, you can safely ignore this email."
     });
 
-    console.log(`[MailService] ---> OTP [${otp}] dispatched for verification to ${email} <---`);
-    return this.sendMailjetMessage({
+    const textContent = `Welcome to Knowora!\n\nYour Account Verification Code is: ${otp}\n\nThis code will expire in ${env.OTP_EXPIRY_MINUTES} minutes.\nIf you did not request this, please ignore this email.`;
+
+    return this.sendEmail({
       toEmail: email,
       toName: name,
       subject,
-      htmlContent
+      htmlContent,
+      textContent,
+      workflow: 'Registration'
     });
   }
 
+  /**
+   * Password recovery OTP email.
+   * Subject: "Your Password Recovery Code"
+   */
   async sendPasswordResetOTP(email, name, otp) {
-    const subject = 'Reset Your Password - Beyond Intelligence';
-    const bodyHtml = `
-      <h2 style="color: #ffffff; font-size: 20px; margin-top: 0;">Password Reset Request</h2>
-      <p style="color: #cbd5e1; font-size: 15px;">
-        We received a request to reset your Beyond Intelligence account password. Enter the four-digit code below to authorize the password update:
-      </p>
-    `;
-    const footerNote = `
-      <p style="color: #ef4444; font-size: 13px; font-weight: 500;">
-        ⚠️ If you did not initiate this request, someone may be trying to access your account. Please secure your email address.
-      </p>
-    `;
+    const subject = 'Your Password Recovery Code';
+    const heading = 'Reset your password';
+    const bodyText = `We received a request to reset your password. Use the verification code below to authorize your password update.`;
 
     const htmlContent = generateEmailTemplate({
-      title: 'Reset Your Password',
-      bodyHtml,
+      title: 'Password Recovery',
+      heading,
+      bodyText,
       otpCode: otp,
-      footerNote
+      footerNote: "If you didn't request a password reset, you can safely ignore this email."
     });
 
-    console.log(`[MailService] ---> OTP [${otp}] dispatched for password reset to ${email} <---`);
-    return this.sendMailjetMessage({
+    const textContent = `Password Recovery\n\nYour Password Recovery Code is: ${otp}\n\nThis code will expire in ${env.OTP_EXPIRY_MINUTES} minutes.\nIf you did not request a password reset, you can safely ignore this email.`;
+
+    return this.sendEmail({
       toEmail: email,
       toName: name,
       subject,
-      htmlContent
+      htmlContent,
+      textContent,
+      workflow: 'Password Recovery'
     });
   }
 
+  /**
+   * Welcome email dispatched after successful verification.
+   * Subject: "Welcome to Knowora - Your Workspace is Ready"
+   */
   async sendWelcomeEmail(email, name) {
-    const subject = 'Welcome to Beyond Answers, Into Intelligence';
-    const bodyHtml = `
-      <h2 style="color: #ffffff; font-size: 20px; margin-top: 0;">Welcome to Beyond Intelligence, ${name}!</h2>
-      <p style="color: #cbd5e1; font-size: 15px;">
-        Your email has been verified and your account is now fully active.
-      </p>
-      <p style="color: #cbd5e1; font-size: 15px;">
-        You can now upload your documents, query complex knowledge bases, and receive context-grounded AI answers with verified source citations in real time.
-      </p>
-      <div style="text-align: center; margin: 30px 0;">
-        <a href="${env.FRONTEND_URL}/chat" style="display: inline-block; padding: 14px 28px; background: linear-gradient(135deg, #5656E8 0%, #704BEB 100%); color: #ffffff; text-decoration: none; font-weight: 600; border-radius: 30px; box-shadow: 0 4px 20px rgba(86, 86, 232, 0.4);">
-          Open AI Workspace &rarr;
-        </a>
-      </div>
-    `;
+    const subject = 'Welcome to Knowora - Your Workspace is Ready';
+    const heading = 'Welcome to Knowora';
+    const bodyText = `Your email has been verified. Your workspace is active and ready to query documents with verified source citations.`;
 
     const htmlContent = generateEmailTemplate({
-      title: 'Welcome to Beyond Intelligence',
-      bodyHtml,
-      footerNote: '<p style="color: #94a3b8; font-size: 13px;">Happy exploring!</p>'
+      title: 'Welcome to Knowora',
+      heading,
+      bodyText,
+      ctaButton: {
+        label: 'Open Dashboard',
+        url: `${env.FRONTEND_URL}/dashboard`
+      },
+      footerNote: 'Beyond Answers, Into Intelligence.'
     });
 
-    return this.sendMailjetMessage({
+    const textContent = `Welcome to Knowora, ${name}!\n\nYour email has been verified. Open your dashboard at ${env.FRONTEND_URL}/dashboard to get started.`;
+
+    return this.sendEmail({
       toEmail: email,
       toName: name,
       subject,
-      htmlContent
+      htmlContent,
+      textContent,
+      workflow: 'Welcome Email'
     });
   }
 }
 
 module.exports = new MailService();
-

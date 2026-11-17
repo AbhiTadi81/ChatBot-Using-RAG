@@ -16,7 +16,7 @@ const ForgotPasswordPage = () => {
     setError('');
 
     if (!validateEmail(email)) {
-      setError('Please provide a valid registered email address.');
+      setError('Please enter a valid email address.');
       return;
     }
 
@@ -25,16 +25,21 @@ const ForgotPasswordPage = () => {
       const res = await authService.forgotPassword({ email: email.trim() });
       if (res.success) {
         navigate('/reset-password', {
-          state: { email: email.trim() }
+          state: {
+            email: email.trim(),
+            feedbackMessage: res.message || 'Verification code sent. Please check your inbox.'
+          }
         });
       } else {
-        setError(res.message || 'Failed to dispatch password reset code.');
+        setError(res.message || 'Unable to send verification email. Please try again later.');
       }
     } catch (err) {
       if (err.response?.status === 404 || err.response?.data?.message?.toLowerCase().includes('user not found')) {
-        setError('User not found. Please check your email.');
+        setError('User not found. Please check your email address.');
+      } else if (err.response?.status === 503) {
+        setError('Unable to send verification email. Please try again later.');
       } else {
-        setError(err.response?.data?.message || err.message || 'Error requesting reset code.');
+        setError(err.response?.data?.message || err.message || 'Unable to send verification email. Please try again later.');
       }
     } finally {
       setLoading(false);

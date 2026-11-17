@@ -33,7 +33,7 @@ const RegisterPage = () => {
       return;
     }
     if (!validateEmail(formData.email)) {
-      setError('Please enter a valid email address');
+      setError('Please enter a valid email address.');
       return;
     }
     if (formData.password.length < 6) {
@@ -52,17 +52,20 @@ const RegisterPage = () => {
         navigate('/verify-otp', {
           state: {
             email: formData.email.trim(),
-            name: formData.name.trim()
+            name: formData.name.trim(),
+            feedbackMessage: res.message || 'Verification code sent. Please check your inbox.'
           }
         });
       } else {
-        setError(res.message || 'Registration failed');
+        setError(res.message || 'Unable to send verification email. Please try again later.');
       }
     } catch (err) {
       if (err.response?.status === 409 || err.response?.data?.message?.toLowerCase().includes('already exists')) {
-        setError('Account already exists. Please log in.');
+        setError('An account with this email already exists. Please log in.');
+      } else if (err.response?.status === 503) {
+        setError('Unable to send verification email. Please try again later.');
       } else {
-        setError(err.response?.data?.message || err.message || 'Registration failed');
+        setError(err.response?.data?.message || err.message || 'Unable to send verification email. Please try again later.');
       }
     } finally {
       setLoading(false);
