@@ -1,17 +1,42 @@
 # Environment variables
 .env
 .env.*
+.env.local
+.env.production
 !.env.example
 
 # Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
 .venv/
 venv/
+ENV/
+env/
+.pytest_cache/
+*.egg-info/
 
 # Node
 node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
 
-# Build files
+# Build outputs
 dist/
 build/
+.vercel
+
+# Runtime uploads & temporary local files (MongoDB GridFS handles permanent persistence)
+uploads/*.pdf
+ai-service/uploads/*.pdf
+ai-service/uploads/chunks_registry.json
+
+# Logs
+*.log
+logs/
+
+# Operating System Files
+.DS_Store
+Thumbs.db

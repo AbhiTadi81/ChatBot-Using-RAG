@@ -36,16 +36,21 @@ class DocumentService:
         document_id: str,
         filename: str,
         file_path: str,
-        namespace: Optional[str] = None
+        namespace: Optional[str] = None,
+        user_id: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         Parses, chunks, and indexes the document into Pinecone and the local registry.
         """
         pages = parse_pdf(file_path)
+        if not pages:
+            raise ValueError(f"No extractable text found in '{filename}'. Scanned image-only PDFs require an OCR text layer.")
+
         chunks = chunk_document_pages(
             pages=pages,
             document_id=document_id,
-            source_name=filename
+            source_name=filename,
+            user_id=user_id
         )
 
         indexed_count = retrieval_service.index_chunks(
@@ -53,21 +58,30 @@ class DocumentService:
             namespace=namespace
         )
 
+        vector_ids = [ch["chunk_id"] for ch in chunks]
+
+        # Clean up temporary processing file now that vectors and chunks are indexed
+        try:
+            Path(file_path).unlink(missing_ok=True)
+        except Exception as e:
+            logger.warning(f"Could not remove temporary processing file {file_path}: {e}")
+
         return {
             "document_id": document_id,
             "filename": filename,
             "page_count": len(pages),
             "chunks_count": len(chunks),
             "indexed_count": indexed_count,
+            "vector_ids": vector_ids,
             "status": "ready"
         }
 
     def delete_document(self, document_id: str, namespace: Optional[str] = None) -> int:
         """Removes vectors and cleans up physical file from upload directory."""
-        # Clean vectors
+        # Clean vectors from Pinecone and local cache
         removed = retrieval_service.delete_document(document_id, namespace=namespace)
 
-        # Remove uploaded file if exists
+        # Remove temporary uploaded file if exists
         for f in self.upload_dir.glob(f"{document_id}_*"):
             try:
                 f.unlink(missing_ok=True)

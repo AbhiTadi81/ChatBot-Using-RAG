@@ -200,29 +200,23 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
           </div>
 
           {/* Uploaded Documents List */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                Indexed Documents ({documents.length})
-              </span>
-              {documents.length > 0 && (
+          {documents.length > 0 && (
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                  Uploaded Documents ({documents.length})
+                </span>
                 <div className="flex items-center gap-3 text-xs">
-                  <button onClick={selectAll} className="text-brand-blue hover:underline font-bold">
+                  <button onClick={selectAll} className="text-[#3730FF] hover:underline font-bold cursor-pointer">
                     Select All
                   </button>
                   <span className="text-slate-300">|</span>
-                  <button onClick={deselectAll} className="text-slate-500 hover:text-slate-800 font-bold">
+                  <button onClick={deselectAll} className="text-slate-500 hover:text-slate-800 font-bold cursor-pointer">
                     Deselect All
                   </button>
                 </div>
-              )}
-            </div>
-
-            {documents.length === 0 ? (
-              <div className="text-center py-8 rounded-2xl bg-brand-ice/30 border border-brand-iceBorder text-xs text-slate-400">
-                No documents uploaded yet. Upload a PDF above to begin.
               </div>
-            ) : (
+
               <div className="space-y-2.5">
                 {documents.map((doc) => {
                   const isSelected = selectedDocumentIds.includes(doc._id);
@@ -232,15 +226,15 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
                       onClick={() => toggleSelectDoc(doc._id)}
                       className={`p-3.5 rounded-2xl border flex items-center justify-between cursor-pointer transition-all ${
                         isSelected
-                          ? 'bg-blue-50/60 border-brand-blue/50 shadow-2xs'
-                          : 'bg-white border-brand-iceBorder hover:bg-brand-ice/40'
+                          ? 'bg-blue-50/60 border-[#3730FF]/50 shadow-2xs'
+                          : 'bg-white border-[#D9EAF7] hover:bg-slate-50'
                       }`}
                     >
                       <div className="flex items-center gap-3 overflow-hidden">
                         <div
                           className={`w-5 h-5 rounded-md flex items-center justify-center border transition-colors ${
                             isSelected
-                              ? 'bg-brand-blue border-brand-blue text-white'
+                              ? 'bg-[#3730FF] border-[#3730FF] text-white'
                               : 'border-slate-300 bg-white'
                           }`}
                         >
@@ -277,20 +271,40 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
                   );
                 })}
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Modal Footer */}
-        <div className="p-5 border-t border-brand-iceBorder bg-brand-ice/20 flex items-center justify-between">
-          <span className="text-xs text-slate-600 font-medium">
-            {selectedDocumentIds.length} document{selectedDocumentIds.length !== 1 ? 's' : ''} selected for context
-          </span>
+        <div className="p-4 sm:p-5 border-t border-[#D9EAF7] bg-slate-50/60 flex items-center justify-end gap-3">
           <button
+            type="button"
             onClick={onClose}
-            className="px-6 py-2.5 rounded-full bg-brand-blue hover:bg-brand-blueDark text-white text-xs font-bold shadow-pill transition-colors"
+            className="px-4 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 text-xs font-semibold hover:bg-slate-100 transition-colors cursor-pointer"
           >
-            Apply Context
+            Close
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (uploading) return;
+              if (documents.length === 0) {
+                fileInputRef.current?.click();
+              } else {
+                onClose();
+              }
+            }}
+            disabled={uploading}
+            className="px-6 py-2.5 rounded-xl bg-[#3730FF] hover:bg-[#2D28E0] text-white text-xs font-bold shadow-xs transition-all active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            {uploading ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Uploading...</span>
+              </>
+            ) : (
+              <span>Upload</span>
+            )}
           </button>
         </div>
       </div>

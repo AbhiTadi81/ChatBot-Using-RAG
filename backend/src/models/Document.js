@@ -8,16 +8,15 @@ const documentSchema = new mongoose.Schema(
       required: true,
       index: true
     },
-    filename: {
+    originalFilename: {
       type: String,
-      required: true
+      required: true,
+      trim: true
     },
-    originalName: {
+    storedFilename: {
       type: String,
-      required: true
-    },
-    storageKey: {
-      type: String
+      required: true,
+      trim: true
     },
     mimeType: {
       type: String,
@@ -27,30 +26,100 @@ const documentSchema = new mongoose.Schema(
       type: Number,
       required: true
     },
-    pageCount: {
-      type: Number,
-      default: 0
+    gridFsFileId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'pdfs.files',
+      required: true,
+      index: true
     },
-    chunksCount: {
-      type: Number,
-      default: 0
+    uploadDate: {
+      type: Date,
+      default: Date.now,
+      index: true
     },
-    processingStatus: {
+    ingestionStatus: {
       type: String,
-      enum: ['uploading', 'parsing', 'chunking', 'embedding', 'indexing', 'ready', 'failed'],
-      default: 'ready'
+      enum: [
+        'UPLOADED',
+        'PROCESSING',
+        'EXTRACTING',
+        'CHUNKING',
+        'EMBEDDING',
+        'INDEXING',
+        'COMPLETED',
+        'FAILED'
+      ],
+      default: 'UPLOADED',
+      index: true
+    },
+    ingestionError: {
+      type: String,
+      default: ''
+    },
+    totalPages: {
+      type: Number,
+      default: 0
+    },
+    totalChunks: {
+      type: Number,
+      default: 0
+    },
+    embeddingModel: {
+      type: String,
+      default: 'text-embedding-004 / 1024-dim'
     },
     vectorNamespace: {
       type: String,
       default: ''
+    },
+    vectorIds: {
+      type: [String],
+      default: []
+    },
+    processingStartedAt: {
+      type: Date
+    },
+    processingCompletedAt: {
+      type: Date
     }
   },
   {
-    timestamps: true
+    timestamps: true,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
   }
 );
 
+// Virtual aliases for frontend & legacy compatibility
+documentSchema.virtual('documentId').get(function () {
+  return this._id.toString();
+});
+
+documentSchema.virtual('filename').get(function () {
+  return this.originalFilename;
+});
+
+documentSchema.virtual('originalName').get(function () {
+  return this.originalFilename;
+});
+
+documentSchema.virtual('pageCount').get(function () {
+  return this.totalPages;
+});
+
+documentSchema.virtual('chunksCount').get(function () {
+  return this.totalChunks;
+});
+
+documentSchema.virtual('processingStatus').get(function () {
+  if (this.ingestionStatus === 'COMPLETED') return 'ready';
+  if (this.ingestionStatus === 'FAILED') return 'failed';
+  return this.ingestionStatus ? this.ingestionStatus.toLowerCase() : 'ready';
+});
+
+// Compound indexes for high-throughput queries
+documentSchema.index({ userId: 1, uploadDate: -1 });
 documentSchema.index({ userId: 1, createdAt: -1 });
+documentSchema.index({ userId: 1, ingestionStatus: 1 });
 
 module.exports = mongoose.model('Document', documentSchema);
-

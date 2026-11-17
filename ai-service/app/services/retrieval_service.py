@@ -109,6 +109,10 @@ class RetrievalService:
         """
         Retrieves top-k relevant chunks for the query with strict user/document isolation.
         """
+        # If document_ids is explicitly provided as empty list, no documents are selected
+        if document_ids is not None and len(document_ids) == 0:
+            return []
+
         query_vector = embedding_service.embed_query(query)
         results = []
 
@@ -156,8 +160,9 @@ class RetrievalService:
             local_candidates = []
             for c_id, ch in self._local_chunks.items():
                 # Enforce strict namespace isolation if namespace is specified
-                if namespace and ch.get("namespace") and ch.get("namespace") != namespace:
-                    continue
+                if namespace:
+                    if ch.get("namespace") != namespace:
+                        continue
 
                 # Enforce strict document_id filtering if document_ids are provided
                 if document_ids:

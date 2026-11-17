@@ -6,25 +6,24 @@ import MessageItem from '../components/messages/MessageItem';
 import CitationDrawer from '../components/messages/CitationDrawer';
 import DocumentUploadModal from '../components/upload/DocumentUploadModal';
 import { useChat } from '../hooks/useChat';
-import { Sparkles, FileText, ArrowRight, BookOpen, Layers } from 'lucide-react';
+import api from '../services/api';
+import { Sparkles, Menu } from 'lucide-react';
 
-const ChatPage = () => {
+const ChatPageContent = ({ onToggleMobileSidebar }) => {
   const {
-    currentConversation,
     messages,
     isStreaming,
     streamingAnswer,
     streamingCitations,
     sendMessage,
     regenerateMessage,
-    loadingHistory,
-    documents,
-    selectedDocumentIds
+    loadingHistory
   } = useChat();
 
   const [activeCitations, setActiveCitations] = useState([]);
   const [citationDrawerOpen, setCitationDrawerOpen] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
+  const [selectedPrompt, setSelectedPrompt] = useState('');
 
   const messagesEndRef = useRef(null);
 
@@ -38,116 +37,119 @@ const ChatPage = () => {
   };
 
   const handleSelectPrompt = (prompt) => {
-    sendMessage(prompt);
+    setSelectedPrompt(prompt);
   };
 
   const hasMessages = messages.length > 0 || isStreaming;
 
   return (
-    <AppLayout
-      title={currentConversation?.title || 'Synthesis Session'}
-      subtitle="Grounded conversational retrieval with verified source provenance"
-      actions={
-        <div className="flex items-center gap-2">
+    <div className="bg-white rounded-[24px] sm:rounded-[28px] border border-[#D9EAF7] shadow-sm flex flex-col flex-1 overflow-hidden relative h-full">
+      {/* Header matching Reference Image 1 */}
+      <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-b border-[#EDF4FA] flex items-center justify-between flex-shrink-0 bg-white">
+        <div className="flex items-center gap-3">
+          {/* Mobile Menu Button */}
           <button
-            onClick={() => setUploadModalOpen(true)}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-blue-50 text-brand-blue text-xs font-bold border border-brand-iceBorder hover:bg-blue-100 transition-colors"
+            type="button"
+            onClick={onToggleMobileSidebar}
+            className="lg:hidden text-slate-500 hover:text-slate-800 p-1 -ml-1 rounded-lg"
+            title="Open chats"
           >
-            <Layers className="w-3.5 h-3.5" />
-            <span>{selectedDocumentIds.length} Selected</span>
+            <Menu className="w-5 h-5" />
           </button>
-        </div>
-      }
-    >
-      <div className="max-w-5xl mx-auto h-[calc(100vh-10.5rem)] flex flex-col">
-        {/* Main Chat Card Frame - Matching Stitch Hero showcase */}
-        <div className="relative bg-white rounded-[32px] p-5 sm:p-6 lg:p-7 shadow-card border border-brand-iceBorder flex flex-col justify-between flex-1 overflow-hidden transition-all duration-200">
-          
-          {/* Header Status Bar inside Chat Card */}
-          <div className="flex items-center justify-between pb-3.5 border-b border-brand-iceBorder/70 flex-shrink-0">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-blue-50 border border-brand-blue/20 flex items-center justify-center text-brand-blue shadow-2xs">
-                <Sparkles className="w-4 h-4 stroke-[2.2]" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-extrabold text-slate-900">Knowora Synthesis Engine</span>
-                  <span className={`w-2 h-2 rounded-full ${isStreaming ? 'bg-brand-blue status-pulse' : 'bg-emerald-500 status-pulse'}`}></span>
-                </div>
-                <p className="text-[11px] text-slate-400 font-medium">
-                  {isStreaming ? 'Synthesizing verified grounded answer...' : 'Deterministic RAG active'}
-                </p>
-              </div>
-            </div>
 
+          {/* AI Sparkle Icon in rounded square */}
+          <div className="w-9 h-9 rounded-xl bg-[#EEF2FF] border border-[#3730FF]/15 flex items-center justify-center text-[#3730FF] shadow-2xs">
+            <Sparkles className="w-4 h-4 fill-[#3730FF]/10 stroke-[2.2]" />
+          </div>
+
+          {/* Title & Subtitle */}
+          <div>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-full shadow-2xs">
-                {isStreaming ? 'PROCESSING' : 'READY'}
+              <span className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight">
+                Knowora Synthesis Engine
               </span>
+              <span className="w-2 h-2 rounded-full bg-[#10B981]"></span>
             </div>
-          </div>
-
-          {/* Messages Surface */}
-          <div className="flex-1 overflow-y-auto py-4 space-y-4">
-            {loadingHistory ? (
-              <div className="flex-1 flex items-center justify-center text-slate-400 text-xs py-20 font-medium">
-                Loading conversation thread...
-              </div>
-            ) : !hasMessages ? (
-              <WelcomeScreen onSelectPrompt={handleSelectPrompt} />
-            ) : (
-              <div className="space-y-4 max-w-3xl mx-auto w-full">
-                {messages.map((msg, idx) => (
-                  <MessageItem
-                    key={msg._id || idx}
-                    message={msg}
-                    onRegenerate={() => {
-                      const lastUserMsg = [...messages]
-                        .reverse()
-                        .find((m) => m.role === 'user');
-                      if (lastUserMsg) regenerateMessage(lastUserMsg.content);
-                    }}
-                    onOpenCitations={handleOpenCitations}
-                  />
-                ))}
-
-                {/* Live Streaming Message */}
-                {isStreaming && (
-                  <MessageItem
-                    message={{
-                      role: 'assistant',
-                      content: streamingAnswer || 'Formulating grounded answer from retrieved chunks...',
-                      sources: streamingCitations
-                    }}
-                    isStreaming={true}
-                    onOpenCitations={handleOpenCitations}
-                  />
-                )}
-
-                <div ref={messagesEndRef} />
-              </div>
-            )}
-          </div>
-
-          {/* Bottom Composer */}
-          <div className="pt-3 border-t border-slate-100 flex-shrink-0">
-            <ChatComposer onOpenUpload={() => setUploadModalOpen(true)} />
+            <p className="text-[11px] text-slate-400 font-normal">
+              Deterministic RAG active
+            </p>
           </div>
         </div>
       </div>
 
-      {/* Citation Slide-over Drawer */}
+      {/* Middle Content Area (Welcome Screen or Active Chat Thread) */}
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 flex flex-col">
+        {loadingHistory ? (
+          <div className="flex-1 flex items-center justify-center text-slate-400 text-xs py-20 font-medium">
+            Loading conversation...
+          </div>
+        ) : !hasMessages ? (
+          <WelcomeScreen
+            onSelectPrompt={handleSelectPrompt}
+            selectedPrompt={selectedPrompt}
+          />
+        ) : (
+          <div className="space-y-4 max-w-3xl mx-auto w-full my-auto pb-4">
+            {messages.map((msg, idx) => (
+              <MessageItem
+                key={msg._id || idx}
+                message={msg}
+                onRegenerate={() => {
+                  const lastUserMsg = [...messages]
+                    .reverse()
+                    .find((m) => m.role === 'user');
+                  if (lastUserMsg) regenerateMessage(lastUserMsg.content);
+                }}
+                onOpenCitations={handleOpenCitations}
+              />
+            ))}
+
+            {/* Live Streaming Assistant Message */}
+            {isStreaming && (
+              <MessageItem
+                message={{
+                  role: 'assistant',
+                  content: streamingAnswer,
+                  sources: streamingCitations
+                }}
+                isStreaming={true}
+              />
+            )}
+
+            <div ref={messagesEndRef} />
+          </div>
+        )}
+      </div>
+
+      {/* Fixed Bottom Input matching Reference Image 1 */}
+      <div className="border-t border-[#EDF4FA] bg-white flex-shrink-0">
+        <ChatComposer
+          value={selectedPrompt}
+          onChange={setSelectedPrompt}
+          onOpenUpload={() => setUploadModalOpen(true)}
+        />
+      </div>
+
+      {/* Document Upload Modal */}
+      <DocumentUploadModal
+        isOpen={uploadModalOpen}
+        onClose={() => setUploadModalOpen(false)}
+      />
+
+      {/* Source Citation Drawer */}
       <CitationDrawer
         isOpen={citationDrawerOpen}
         onClose={() => setCitationDrawerOpen(false)}
         citations={activeCitations}
       />
+    </div>
+  );
+};
 
-      {/* Upload PDF Modal */}
-      <DocumentUploadModal
-        isOpen={uploadModalOpen}
-        onClose={() => setUploadModalOpen(false)}
-      />
+const ChatPage = () => {
+  return (
+    <AppLayout>
+      <ChatPageContent />
     </AppLayout>
   );
 };

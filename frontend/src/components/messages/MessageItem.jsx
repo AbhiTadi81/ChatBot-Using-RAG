@@ -32,8 +32,8 @@ const MessageItem = ({
 
   if (isUser) {
     return (
-      <div className="flex justify-end my-3.5 animate-fadeInUp">
-        <div className="bg-brand-blue text-white rounded-2xl rounded-tr-xs px-4 sm:px-5 py-3 max-w-[85%] text-xs sm:text-sm font-medium shadow-button-blue leading-relaxed">
+      <div className="flex justify-end my-3.5">
+        <div className="bg-[#3730FF] text-white rounded-2xl rounded-tr-xs px-4 sm:px-5 py-3 max-w-[85%] text-xs sm:text-sm font-medium shadow-xs leading-relaxed">
           {message.content}
         </div>
       </div>
@@ -41,9 +41,9 @@ const MessageItem = ({
   }
 
   return (
-    <div className="flex items-start gap-3.5 my-4.5 animate-fadeInUp">
-      {/* Stitch Assistant Avatar */}
-      <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-brand-blue to-brand-blueLight text-white flex items-center justify-center shrink-0 shadow-xs font-bold text-xs mt-0.5">
+    <div className="flex items-start gap-3.5 my-4.5">
+      {/* Assistant Avatar */}
+      <div className="w-8 h-8 rounded-xl bg-[#3730FF] text-white flex items-center justify-center shrink-0 shadow-xs font-bold text-xs mt-0.5">
         AI
       </div>
 
@@ -51,26 +51,34 @@ const MessageItem = ({
       <div className="flex-grow space-y-3 bg-white rounded-2xl rounded-tl-xs p-4 sm:p-5 border border-brand-iceBorder shadow-subtle hover:shadow-card transition-all duration-200">
         {/* Answer Content */}
         <div className="text-xs sm:text-sm text-slate-800 leading-relaxed font-normal prose prose-slate max-w-none prose-p:my-1.5 prose-pre:my-2 prose-pre:bg-slate-900 prose-pre:text-white prose-pre:rounded-xl">
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm]}
-            components={{
-              code({ node, inline, className, children, ...props }) {
-                return inline ? (
-                  <code className="bg-blue-50/80 border border-brand-blue/20 text-brand-blue px-1.5 py-0.5 rounded font-mono text-xs font-semibold" {...props}>
-                    {children}
-                  </code>
-                ) : (
-                  <pre className="p-3.5 bg-slate-900 rounded-xl overflow-x-auto text-xs font-mono text-slate-100 shadow-inner">
-                    <code {...props}>{children}</code>
-                  </pre>
-                );
-              }
-            }}
-          >
-            {message.content}
-          </ReactMarkdown>
+          {isStreaming && !message.content ? (
+            <div className="flex items-center gap-1.5 py-1 px-0.5">
+              <span className="w-2 h-2 rounded-full bg-[#3730FF] animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-[#3730FF] animate-pulse [animation-delay:150ms]"></span>
+              <span className="w-2 h-2 rounded-full bg-[#3730FF] animate-pulse [animation-delay:300ms]"></span>
+            </div>
+          ) : (
+            <ReactMarkdown
+              remarkPlugins={[remarkGfm]}
+              components={{
+                code({ node, inline, className, children, ...props }) {
+                  return inline ? (
+                    <code className="bg-blue-50/80 border border-brand-blue/20 text-brand-blue px-1.5 py-0.5 rounded font-mono text-xs font-semibold" {...props}>
+                      {children}
+                    </code>
+                  ) : (
+                    <pre className="p-3.5 bg-slate-900 rounded-xl overflow-x-auto text-xs font-mono text-slate-100 shadow-inner">
+                      <code {...props}>{children}</code>
+                    </pre>
+                  );
+                }
+              }}
+            >
+              {message.content}
+            </ReactMarkdown>
+          )}
 
-          {isStreaming && (
+          {isStreaming && message.content && (
             <span className="typewriter-cursor"></span>
           )}
         </div>

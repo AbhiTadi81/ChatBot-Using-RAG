@@ -1,7 +1,8 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.logging import logger
+from app.core.security import verify_service_secret
 from app.api.routes import health, documents, ingestion, chat
 
 app = FastAPI(
@@ -10,29 +11,48 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# Enable CORS for local gateway & frontend
+# Configure CORS
+origins = [o.strip() for o in settings.ALLOWED_ORIGINS.split(",") if o.strip()]
+if not origins:
+    origins = ["*"]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Mount Routes
+# 1. Public Health Check Endpoint (Unauthenticated for Render/monitoring)
 app.include_router(health.router)
-app.include_router(documents.router, prefix=settings.API_V1_STR)
-app.include_router(ingestion.router, prefix=settings.API_V1_STR)
-app.include_router(chat.router, prefix=settings.API_V1_STR)
+
+# 2. Protected Internal Endpoints (Authenticated via x-service-secret)
+app.include_router(
+    documents.router,
+    prefix=settings.API_V1_STR,
+    dependencies=[Depends(verify_service_secret)]
+)
+app.include_router(
+    ingestion.router,
+    prefix=settings.API_V1_STR,
+    dependencies=[Depends(verify_service_secret)]
+)
+app.include_router(
+    chat.router,
+    prefix=settings.API_V1_STR,
+    dependencies=[Depends(verify_service_secret)]
+)
 
 @app.on_event("startup")
 async def startup_event():
     logger.info("==================================================")
     logger.info("   Knowora - RAG Microservice Started           ")
     logger.info(f"   Pinecone Index: {settings.PINECONE_INDEX_NAME}")
+    logger.info(f"   Port: {settings.PORT} | Host: 0.0.0.0")
     logger.info("==================================================")
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("app.main:app", host="0.0.0.0", port=settings.PORT, reload=settings.NODE_ENV != "production")
 

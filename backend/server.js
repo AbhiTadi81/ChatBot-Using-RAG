@@ -6,9 +6,9 @@ const startServer = async () => {
   // Connect to MongoDB
   await connectDB();
 
-  const server = app.listen(env.PORT, () => {
+  const server = app.listen(env.PORT, '0.0.0.0', () => {
     console.log('==================================================');
-    console.log(`🚀 Knowora Gateway running on port ${env.PORT}`);
+    console.log(`🚀 Knowora Gateway running on port ${env.PORT} (0.0.0.0)`);
     console.log(`🌐 Environment: ${env.NODE_ENV}`);
     console.log(`🤖 AI Microservice URL: ${env.AI_SERVICE_URL}`);
     console.log('==================================================');
@@ -16,8 +16,15 @@ const startServer = async () => {
 
   const shutdown = () => {
     console.log('Shutting down server gracefully...');
-    server.close(() => {
+    server.close(async () => {
       console.log('HTTP server closed.');
+      try {
+        const mongoose = require('mongoose');
+        await mongoose.connection.close();
+        console.log('MongoDB connection closed.');
+      } catch (err) {
+        console.error('Error closing MongoDB connection:', err.message);
+      }
       process.exit(0);
     });
   };

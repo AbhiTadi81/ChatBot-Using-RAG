@@ -16,8 +16,11 @@ for env_path in [
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Knowora - RAG Service"
     API_V1_STR: str = "/api/v1"
+    PORT: int = int(os.getenv("PORT", "8000"))
+    NODE_ENV: str = os.getenv("NODE_ENV", "development")
+    ALLOWED_ORIGINS: str = os.getenv("ALLOWED_ORIGINS", "*")
     
-    # Pinecone
+    # Pinecone Vector Database
     PINECONE_API_KEY: str = os.getenv("PINECONE_API_KEY", "")
     PINECONE_ENVIRONMENT: str = os.getenv("PINECONE_REGION", "us-east-1")
     PINECONE_INDEX_NAME: str = os.getenv("PINECONE_INDEX_NAME", "rag-project")
@@ -32,7 +35,7 @@ class Settings(BaseSettings):
     # Security
     AI_SERVICE_SECRET: str = os.getenv("AI_SERVICE_SECRET", "beyond-intelligence-ai-secret-key-2026")
     
-    # Upload storage
+    # Temporary parsing directory
     UPLOAD_DIR: str = os.getenv("UPLOAD_DIR", "uploads")
     
     class Config:

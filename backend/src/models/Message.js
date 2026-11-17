@@ -2,8 +2,12 @@ const mongoose = require('mongoose');
 
 const citationSchema = new mongoose.Schema(
   {
+    documentId: { type: String, default: '' },
+    filename: { type: String, default: '' },
     source: { type: String, default: 'Document' },
     page: { type: Number, default: 1 },
+    pageNumber: { type: Number, default: 1 },
+    chunkId: { type: String, default: '' },
     score: { type: Number, default: 0 },
     snippet: { type: String, default: '' }
   },
@@ -33,14 +37,30 @@ const messageSchema = new mongoose.Schema(
       type: String,
       required: true
     },
-    sources: [citationSchema]
+    sources: [citationSchema],
+    status: {
+      type: String,
+      enum: ['pending', 'streaming', 'completed', 'failed'],
+      default: 'completed'
+    },
+    metadata: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {}
+    }
   },
   {
-    timestamps: true
+    timestamps: true,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
   }
 );
 
+messageSchema.virtual('messageId').get(function () {
+  return this._id.toString();
+});
+
+// Compound indexes for ordering and user isolation
 messageSchema.index({ conversationId: 1, createdAt: 1 });
+messageSchema.index({ userId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Message', messageSchema);
-

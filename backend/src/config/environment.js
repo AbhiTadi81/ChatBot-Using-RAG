@@ -1,16 +1,63 @@
 require('dotenv').config();
 
+const NODE_ENV = process.env.NODE_ENV || 'development';
+const FRONTEND_URL = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
+const AI_SERVICE_URL = (process.env.AI_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+
+// Parse allowed CORS origins
+const allowedOrigins = [FRONTEND_URL];
+if (process.env.ALLOWED_ORIGINS) {
+  process.env.ALLOWED_ORIGINS.split(',').forEach((origin) => {
+    const trimmed = origin.trim().replace(/\/+$/, '');
+    if (trimmed && !allowedOrigins.includes(trimmed)) {
+      allowedOrigins.push(trimmed);
+    }
+  });
+}
+
+// Startup validation for production environments
+const validateEnvironment = () => {
+  if (NODE_ENV === 'production') {
+    const requiredVars = [
+      'MONGODB_URI',
+      'JWT_SECRET',
+      'RESET_TOKEN_SECRET',
+      'FRONTEND_URL',
+      'AI_SERVICE_URL',
+      'AI_SERVICE_SECRET'
+    ];
+
+    const missing = requiredVars.filter((varName) => !process.env[varName]);
+    if (missing.length > 0) {
+      console.error('===============================================================');
+      console.error('❌ FATAL: MISSING REQUIRED PRODUCTION ENVIRONMENT VARIABLES');
+      console.error(`   The following required variables are not configured:`);
+      missing.forEach((v) => console.error(`     - ${v}`));
+      console.error('   Please configure these in your Render Web Service dashboard.');
+      console.error('===============================================================');
+      throw new Error(`Production environment validation failed: Missing [${missing.join(', ')}]`);
+    }
+
+    if (process.env.JWT_SECRET === 'beyond-intelligence-jwt-secret-key-2026') {
+      console.warn('⚠️ WARNING: Using default development JWT_SECRET in production. Set a unique secret in Render.');
+    }
+  }
+};
+
+validateEnvironment();
+
 module.exports = {
-  NODE_ENV: process.env.NODE_ENV || 'development',
-  PORT: process.env.PORT || 5000,
+  NODE_ENV,
+  PORT: parseInt(process.env.PORT || '5000', 10),
   MONGODB_URI: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/beyond_rag_saas',
   
   JWT_SECRET: process.env.JWT_SECRET || 'beyond-intelligence-jwt-secret-key-2026',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
   RESET_TOKEN_SECRET: process.env.RESET_TOKEN_SECRET || 'beyond-intelligence-reset-secret-key-2026',
   
-  FRONTEND_URL: process.env.FRONTEND_URL || 'http://localhost:3000',
-  AI_SERVICE_URL: process.env.AI_SERVICE_URL || 'http://localhost:8000',
+  FRONTEND_URL,
+  ALLOWED_ORIGINS: allowedOrigins,
+  AI_SERVICE_URL,
   AI_SERVICE_SECRET: process.env.AI_SERVICE_SECRET || 'beyond-intelligence-ai-secret-key-2026',
   
   // Standard SMTP Configuration

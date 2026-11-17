@@ -20,17 +20,37 @@ const conversationSchema = new mongoose.Schema(
         ref: 'Document'
       }
     ],
+    lastMessageAt: {
+      type: Date,
+      default: Date.now,
+      index: true
+    },
+    messageCount: {
+      type: Number,
+      default: 0
+    },
     isPinned: {
       type: Boolean,
       default: false
     }
   },
   {
-    timestamps: true
+    timestamps: true,
+    toJSON: { virtuals: true },
+    toObject: { virtuals: true }
   }
 );
 
+conversationSchema.virtual('conversationId').get(function () {
+  return this._id.toString();
+});
+
+conversationSchema.virtual('associatedDocumentIds').get(function () {
+  return this.documentIds;
+});
+
+// Indexes for fast chronological conversation listing
+conversationSchema.index({ userId: 1, lastMessageAt: -1 });
 conversationSchema.index({ userId: 1, updatedAt: -1 });
 
 module.exports = mongoose.model('Conversation', conversationSchema);
-

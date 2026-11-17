@@ -64,7 +64,7 @@ const LoginPage = () => {
   return (
     <AuthLayout
       title="Welcome Back"
-      subtitle="Sign in to access your verified enterprise RAG workspace"
+      subtitle="Sign in"
     >
       {error && (
         <div className="mb-6 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 font-medium">

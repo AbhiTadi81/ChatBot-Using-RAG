@@ -8,18 +8,23 @@ router = APIRouter(prefix="/documents", tags=["documents"])
 async def upload_document(
     file: UploadFile = File(...),
     document_id: Optional[str] = Form(None),
-    namespace: Optional[str] = Form(None)
+    namespace: Optional[str] = Form(None),
+    user_id: Optional[str] = Form(None)
 ):
     if not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are currently supported")
 
     doc_id, file_path, file_size = await document_service.save_upload(file, custom_doc_id=document_id)
-    result = document_service.process_document(
-        document_id=doc_id,
-        filename=file.filename,
-        file_path=file_path,
-        namespace=namespace
-    )
+    try:
+        result = document_service.process_document(
+            document_id=doc_id,
+            filename=file.filename,
+            file_path=file_path,
+            namespace=namespace,
+            user_id=user_id
+        )
+    except Exception as err:
+        raise HTTPException(status_code=422, detail=str(err))
 
     return {
         "success": True,
@@ -31,7 +36,7 @@ async def upload_document(
             "page_count": result["page_count"],
             "chunks_count": result["chunks_count"],
             "indexed_count": result["indexed_count"],
-            "file_path": file_path,
+            "vector_ids": result["vector_ids"],
             "namespace": namespace
         }
     }
@@ -50,4 +55,3 @@ async def delete_document_endpoint(
             "removed_chunks": removed
         }
     }
-

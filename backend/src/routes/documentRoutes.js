@@ -4,14 +4,14 @@ const multer = require('multer');
 const documentController = require('../controllers/documentController');
 const authenticate = require('../middleware/authenticate');
 
-// Multer memory storage
+// Multer memory storage (25 MB limit)
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: 25 * 1024 * 1024 // 25 MB max
   },
   fileFilter: (req, file, cb) => {
-    if (file.mimetype === 'application/pdf') {
+    if (file.mimetype === 'application/pdf' || file.originalname.toLowerCase().endsWith('.pdf')) {
       cb(null, true);
     } else {
       cb(new Error('Only PDF documents are supported'), false);
@@ -19,13 +19,40 @@ const upload = multer({
   }
 });
 
-// All document routes are protected
+// All document routes are protected by JWT authentication
 router.use(authenticate);
 
-router.post('/upload', upload.single('file'), documentController.uploadDocument);
-router.get('/', documentController.getDocuments);
-router.get('/:id', documentController.getDocumentById);
-router.delete('/:id', documentController.deleteDocument);
+// Document Management Endpoints
+router.post('/upload', upload.single('file'), (req, res, next) => {
+  documentController.uploadDocument(req, res, next);
+});
+
+router.get('/', (req, res, next) => {
+  documentController.getDocuments(req, res, next);
+});
+
+router.get('/:id', (req, res, next) => {
+  documentController.getDocumentById(req, res, next);
+});
+
+router.get('/:id/status', (req, res, next) => {
+  documentController.getDocumentStatus(req, res, next);
+});
+
+router.get('/:id/download', (req, res, next) => {
+  documentController.downloadDocument(req, res, next);
+});
+
+router.get('/:id/file', (req, res, next) => {
+  documentController.downloadDocument(req, res, next);
+});
+
+router.post('/:id/reprocess', (req, res, next) => {
+  documentController.reprocessDocument(req, res, next);
+});
+
+router.delete('/:id', (req, res, next) => {
+  documentController.deleteDocument(req, res, next);
+});
 
 module.exports = router;
-
