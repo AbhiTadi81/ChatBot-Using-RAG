@@ -14,9 +14,9 @@ class RAGService:
     ) -> ChatResponse:
         """
         Executes complete RAG workflow:
-        1. Retrieval of top chunks
+        1. Retrieval of top chunks from Pinecone
         2. Context construction
-        3. LLM generation
+        3. Real LLM generation
         4. Citation compilation
         """
         chunks = retrieval_service.search(
@@ -55,7 +55,7 @@ class RAGService:
 
         context, citations = self._prepare_context_and_citations(chunks)
 
-        # 1. Stream token by token
+        # 1. Stream token by token from real LLM
         async for token in llm_service.stream_response(query, context):
             yield {"type": "token", "content": token}
 
@@ -73,24 +73,39 @@ class RAGService:
         chunks: List[Dict[str, Any]]
     ) -> Tuple[str, List[CitationSchema]]:
         """
-        Matches gemini_geminiBot.py context formatting and constructs citations.
+        Constructs context blocks and structured citations from retrieved chunks.
         """
         citations: List[CitationSchema] = []
-        context_texts: List[str] = []
+        context_blocks: List[str] = []
 
         for ch in chunks[:8]:
-            text = ch["text"]
-            context_texts.append(text)
-            snippet = text[:200] + "..." if len(text) > 200 else text
+            text = ch.get("text", "").strip()
+            if not text:
+                continue
+
+            source = ch.get("source") or ch.get("filename") or "Document"
+            page = int(ch.get("page") or ch.get("pageNumber") or 1)
+            score = round(float(ch.get("score", 0.0)), 4)
+            document_id = str(ch.get("document_id") or ch.get("documentId") or "")
+            chunk_id = str(ch.get("chunk_id") or ch.get("chunkId") or "")
+
+            context_blocks.append(
+                f"[Document: {source} | Page: {page} | Chunk: {chunk_id}]\n{text}"
+            )
+
+            snippet = (text[:250] + "...") if len(text) > 250 else text
             citations.append(CitationSchema(
-                source=ch.get("source", "Document"),
-                page=int(ch.get("page", 1)),
-                score=float(ch.get("score", 0.0)),
-                snippet=snippet
+                source=source,
+                filename=source,
+                page=page,
+                page_number=page,
+                score=score,
+                snippet=snippet,
+                document_id=document_id,
+                chunk_id=chunk_id
             ))
 
-        context = "\n\n".join(context_texts)
+        context = "\n\n---\n\n".join(context_blocks)
         return context, citations
 
 rag_service = RAGService()
-

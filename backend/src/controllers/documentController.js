@@ -67,7 +67,7 @@ class DocumentController {
         ingestionStatus: 'PROCESSING',
         processingStartedAt: new Date(),
         vectorNamespace: namespace,
-        embeddingModel: 'text-embedding-004 / 1024-dim',
+        embeddingModel: 'gemini-embedding-001 / 3072-dim',
         totalPages: 0,
         totalChunks: 0,
         vectorIds: []

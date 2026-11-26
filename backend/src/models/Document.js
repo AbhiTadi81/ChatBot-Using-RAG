@@ -66,7 +66,7 @@ const documentSchema = new mongoose.Schema(
     },
     embeddingModel: {
       type: String,
-      default: 'text-embedding-004 / 1024-dim'
+      default: 'gemini-embedding-001 / 3072-dim'
     },
     vectorNamespace: {
       type: String,

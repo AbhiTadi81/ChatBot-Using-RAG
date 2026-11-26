@@ -23,14 +23,14 @@ class Settings(BaseSettings):
     # Pinecone Vector Database
     PINECONE_API_KEY: str = os.getenv("PINECONE_API_KEY", "")
     PINECONE_ENVIRONMENT: str = os.getenv("PINECONE_REGION", "us-east-1")
-    PINECONE_INDEX_NAME: str = os.getenv("PINECONE_INDEX_NAME", "rag-project")
-    PINECONE_DIMENSION: int = 1024
+    PINECONE_INDEX_NAME: str = os.getenv("PINECONE_INDEX_NAME", "taskwell")
+    PINECONE_DIMENSION: int = 3072
     
-    # LLM & Embeddings
+    # LLM & Embeddings (Google Gemini)
     GOOGLE_API_KEY: str = os.getenv("GOOGLE_API_KEY", "")
     TOGETHER_API_KEY: str = os.getenv("TOGETHER_API_KEY", "")
-    LLM_MODEL: str = os.getenv("LLM_MODEL", "gemini-1.5-flash-latest")
-    EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "models/embedding-001")
+    LLM_MODEL: str = os.getenv("LLM_MODEL", "models/gemini-3.8-flash")
+    EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "models/gemini-embedding-001")
     
     # Security
     AI_SERVICE_SECRET: str = os.getenv("AI_SERVICE_SECRET", "beyond-intelligence-ai-secret-key-2026")
