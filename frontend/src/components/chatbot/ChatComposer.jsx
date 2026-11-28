@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Paperclip, ArrowUp, Square, FileText, X, Sparkles } from 'lucide-react';
 import { useChat } from '../../hooks/useChat';
 
-const ChatComposer = ({ onOpenUpload, value: externalValue, onChange: externalOnChange }) => {
+const ChatComposer = ({ onOpenUpload, value: externalValue, onChange: externalOnChange, disabled = false }) => {
   const {
     sendMessage,
     isStreaming,
@@ -39,7 +39,7 @@ const ChatComposer = ({ onOpenUpload, value: externalValue, onChange: externalOn
   };
 
   const handleSend = () => {
-    if (!input.trim() || isStreaming) return;
+    if (!input.trim() || isStreaming || disabled) return;
     sendMessage(input.trim());
     setInput('');
     if (textareaRef.current) {
@@ -93,7 +93,8 @@ const ChatComposer = ({ onOpenUpload, value: externalValue, onChange: externalOn
         <button
           type="button"
           onClick={onOpenUpload}
-          className="w-8 h-8 rounded-full bg-[#EEF2FF] hover:bg-[#E0E7FF] text-[#3730FF] flex items-center justify-center shrink-0 mr-2.5 transition-colors border border-[#3730FF]/15"
+          disabled={disabled}
+          className="w-8 h-8 rounded-full bg-[#EEF2FF] hover:bg-[#E0E7FF] text-[#3730FF] flex items-center justify-center shrink-0 mr-2.5 transition-colors border border-[#3730FF]/15 disabled:opacity-50 disabled:cursor-not-allowed"
           title="Upload / Connect Documents"
         >
           <Paperclip className="w-4 h-4 stroke-[2.2]" />
@@ -105,9 +106,10 @@ const ChatComposer = ({ onOpenUpload, value: externalValue, onChange: externalOn
             ref={textareaRef}
             rows={1}
             value={input}
+            disabled={disabled}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Ask anything across enterprise docs..."
+            placeholder={disabled ? 'This conversation is read-only. Start a new chat to continue.' : 'Ask anything across enterprise docs...'}
             className="w-full bg-transparent border-0 p-0 text-xs sm:text-sm font-medium text-slate-900 focus:ring-0 focus:outline-none placeholder:text-slate-400 resize-none max-h-28 pt-1 leading-relaxed"
           />
         </div>
@@ -126,7 +128,7 @@ const ChatComposer = ({ onOpenUpload, value: externalValue, onChange: externalOn
           <button
             type="button"
             onClick={handleSend}
-            disabled={!input.trim()}
+            disabled={disabled || !input.trim()}
             className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all duration-150 ${
               input.trim()
                 ? 'bg-[#3730FF] hover:bg-[#2D28E0] text-white shadow-xs active:scale-95 cursor-pointer'

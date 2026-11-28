@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import Sidebar from '../components/sidebar/Sidebar';
 
-const AppLayout = ({ children, onOpenMobileSidebar }) => {
+const AppLayout = ({ children }) => {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   return (

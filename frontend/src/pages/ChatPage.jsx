@@ -6,16 +6,16 @@ import MessageItem from '../components/messages/MessageItem';
 import CitationDrawer from '../components/messages/CitationDrawer';
 import DocumentUploadModal from '../components/upload/DocumentUploadModal';
 import { useChat } from '../hooks/useChat';
-import api from '../services/api';
-import { Sparkles, Menu } from 'lucide-react';
+import { Sparkles, Menu, XCircle } from 'lucide-react';
 
 const ChatPageContent = ({ onToggleMobileSidebar }) => {
   const {
     messages,
+    currentConversation,
     isStreaming,
     streamingAnswer,
     streamingCitations,
-    sendMessage,
+    endConversation,
     regenerateMessage,
     loadingHistory
   } = useChat();
@@ -24,6 +24,7 @@ const ChatPageContent = ({ onToggleMobileSidebar }) => {
   const [citationDrawerOpen, setCitationDrawerOpen] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [selectedPrompt, setSelectedPrompt] = useState('');
+  const [endError, setEndError] = useState('');
 
   const messagesEndRef = useRef(null);
 
@@ -40,12 +41,25 @@ const ChatPageContent = ({ onToggleMobileSidebar }) => {
     setSelectedPrompt(prompt);
   };
 
+  const handleEndConversation = async () => {
+    if (!currentConversation || !window.confirm('End this chat? It will become read-only and remain in your history.')) {
+      return;
+    }
+    setEndError('');
+    try {
+      await endConversation(currentConversation._id);
+    } catch (error) {
+      setEndError(error.response?.data?.message || error.message || 'Could not end this chat.');
+    }
+  };
+
+  const isReadOnly = Boolean(currentConversation && currentConversation.status !== 'ACTIVE');
   const hasMessages = messages.length > 0 || isStreaming;
 
   return (
     <div className="bg-white rounded-[24px] sm:rounded-[28px] border border-[#D9EAF7] shadow-sm flex flex-col flex-1 overflow-hidden relative h-full">
       {/* Header matching Reference Image 1 */}
-      <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-b border-[#EDF4FA] flex items-center justify-between flex-shrink-0 bg-white">
+      <div className="px-5 py-3.5 sm:px-6 sm:py-4 border-b border-[#EDF4FA] flex flex-wrap items-center justify-between gap-2 flex-shrink-0 bg-white">
         <div className="flex items-center gap-3">
           {/* Mobile Menu Button */}
           <button
@@ -75,6 +89,30 @@ const ChatPageContent = ({ onToggleMobileSidebar }) => {
             </p>
           </div>
         </div>
+          <div className="flex items-center gap-2">
+            {currentConversation && currentConversation.status !== 'ACTIVE' && (
+              <span className="text-[10px] sm:text-xs font-semibold text-slate-500">
+                {currentConversation.status === 'CLOSED'
+                  ? 'Read-only history'
+                  : currentConversation.status === 'CLEANUP_PENDING'
+                    ? 'Cleanup pending'
+                    : 'Closing chat…'}
+              </span>
+            )}
+            {['ACTIVE', 'CLEANUP_PENDING'].includes(currentConversation?.status) && (
+              <button
+                type="button"
+                onClick={handleEndConversation}
+                disabled={isStreaming}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] sm:text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
+                title={isStreaming ? 'Wait for the current response to finish' : 'End this chat'}
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>{currentConversation.status === 'CLEANUP_PENDING' ? 'Retry cleanup' : 'End chat'}</span>
+              </button>
+            )}
+          </div>
+        {endError && <p className="w-full text-xs text-rose-600" role="alert">{endError}</p>}
       </div>
 
       {/* Middle Content Area (Welcome Screen or Active Chat Thread) */}
@@ -127,6 +165,7 @@ const ChatPageContent = ({ onToggleMobileSidebar }) => {
           value={selectedPrompt}
           onChange={setSelectedPrompt}
           onOpenUpload={() => setUploadModalOpen(true)}
+          disabled={isReadOnly}
         />
       </div>
 

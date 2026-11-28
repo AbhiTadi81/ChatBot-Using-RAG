@@ -5,18 +5,15 @@ import api from '../services/api';
 import {
   User,
   Mail,
-  ShieldCheck,
   Cpu,
   Database,
   Check,
   Save,
-  Server,
-  Key,
-  LogOut
+  Server
 } from 'lucide-react';
 
 const SettingsPage = () => {
-  const { user, updateUser, logout } = useAuth();
+  const { user, updateUser } = useAuth();
   const [name, setName] = useState(user?.name || '');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);

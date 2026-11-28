@@ -2,17 +2,11 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppLayout from '../layouts/AppLayout';
 import { useChat } from '../hooks/useChat';
-import { formatBytes } from '../utils/formatters';
 import {
-  Layers,
   FileText,
   Plus,
   ArrowRight,
-  Database,
-  CheckCircle2,
-  Cpu,
-  Trash2,
-  Sparkles
+  Database
 } from 'lucide-react';
 import DocumentUploadModal from '../components/upload/DocumentUploadModal';
 

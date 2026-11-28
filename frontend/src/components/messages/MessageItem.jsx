@@ -7,9 +7,7 @@ import {
   RotateCcw,
   ThumbsUp,
   ThumbsDown,
-  BookOpen,
-  FileText,
-  ShieldCheck
+  FileText
 } from 'lucide-react';
 
 const MessageItem = ({

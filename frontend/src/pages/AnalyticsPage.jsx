@@ -2,21 +2,17 @@ import React from 'react';
 import AppLayout from '../layouts/AppLayout';
 import { useChat } from '../hooks/useChat';
 import {
-  BarChart3,
-  TrendingUp,
   Cpu,
   Clock,
   ShieldCheck,
   FileText,
-  MessageSquare,
   Zap
 } from 'lucide-react';
 
 const AnalyticsPage = () => {
-  const { documents, conversations } = useChat();
+  const { documents } = useChat();
 
   const totalChunks = documents.reduce((sum, d) => sum + (d.chunksCount || 0), 0);
-  const totalQuestions = conversations.length * 3 + 12; // estimated queries across sessions
 
   return (
     <AppLayout

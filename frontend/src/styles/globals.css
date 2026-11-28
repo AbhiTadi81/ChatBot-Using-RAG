@@ -29,56 +29,6 @@
   }
 }
 
-/* Linear & Stripe inspired SaaS utility styles */
-.glass-panel {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(216, 236, 248, 0.85);
-}
-
-.card-premium {
-  background-color: #FFFFFF;
-  border: 1px solid rgba(216, 236, 248, 0.85);
-  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 10px 25px -5px rgba(45, 50, 250, 0.04);
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.card-premium:hover {
-  border-color: rgba(45, 50, 250, 0.25);
-  box-shadow: 0 14px 30px -8px rgba(45, 50, 250, 0.08), 0 2px 6px 0 rgba(15, 23, 42, 0.04);
-}
-
-.input-premium {
-  background-color: #FFFFFF;
-  border: 1px solid #D8ECF8;
-  color: #0F172A;
-  transition: all 0.15s ease-in-out;
-}
-
-.input-premium:focus {
-  outline: none;
-  border-color: #2D32FA;
-  box-shadow: 0 0 0 3px rgba(45, 50, 250, 0.12);
-}
-
-.btn-premium-primary {
-  background-color: #2D32FA;
-  color: #FFFFFF;
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05), 0 4px 14px 0 rgba(45, 50, 250, 0.28);
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.btn-premium-primary:hover {
-  background-color: #1E22D4;
-  box-shadow: 0 6px 20px 0 rgba(45, 50, 250, 0.38);
-  transform: translateY(-0.5px);
-}
-
-.btn-premium-primary:active {
-  transform: translateY(0);
-}
-
 /* Custom Highlight Pill directly mirroring Stitch design */
 .highlight-pill {
   background-color: #C8F7A6;

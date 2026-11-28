@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation, useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import AuthLayout from '../layouts/AuthLayout';
 import OTPInput from '../components/auth/OTPInput';
 import { useAuth } from '../hooks/useAuth';
@@ -13,7 +13,6 @@ const VerifyOTPPage = () => {
   const { verifyOTP } = useAuth();
 
   const email = location.state?.email || '';
-  const name = location.state?.name || 'there';
 
   const [otp, setOtp] = useState(['', '', '', '']);
   const [loading, setLoading] = useState(false);

@@ -43,15 +43,17 @@ export const ChatProvider = ({ children }) => {
     }
   };
 
-  const loadDocuments = async () => {
+  const loadDocuments = async (conversationId) => {
     try {
-      const res = await documentService.getDocuments();
+      const res = await documentService.getDocuments(conversationId);
       if (res.success && res.data) {
         setDocuments(res.data);
+        return res.data;
       }
     } catch (e) {
       console.error('Failed to load documents:', e);
     }
+    return [];
   };
 
   const selectConversation = async (conversationId) => {
@@ -65,6 +67,12 @@ export const ChatProvider = ({ children }) => {
       if (res.success && res.data) {
         setCurrentConversation(res.data.conversation);
         setMessages(res.data.messages || []);
+        const conversationDocuments = await loadDocuments(conversationId);
+        setSelectedDocumentIds(
+          conversationDocuments
+            .filter((document) => document.ingestionStatus === 'COMPLETED')
+            .map((document) => document._id)
+        );
       }
     } catch (e) {
       console.error('Failed to select conversation:', e);
@@ -76,6 +84,8 @@ export const ChatProvider = ({ children }) => {
   const startNewChat = () => {
     setCurrentConversation(null);
     setMessages([]);
+    setDocuments([]);
+    setSelectedDocumentIds([]);
     setStreamingAnswer('');
     setStreamingCitations([]);
   };
@@ -111,11 +121,61 @@ export const ChatProvider = ({ children }) => {
   };
 
   const uploadDocument = async (file, onProgress) => {
-    const res = await documentService.uploadDocument(file, onProgress);
+    let conversation = currentConversation;
+    if (!conversation) {
+      const created = await chatService.createConversation();
+      if (!created.success || !created.data) {
+        throw new Error(created.message || 'Could not create a conversation for this document.');
+      }
+      conversation = created.data;
+      setCurrentConversation(conversation);
+      setConversations((prev) => [conversation, ...prev]);
+    }
+    if (conversation.status && conversation.status !== 'ACTIVE') {
+      throw new Error('Start a new chat before uploading documents.');
+    }
+
+    const res = await documentService.uploadDocument(file, conversation._id, onProgress);
     if (res.success && res.data) {
       setDocuments((prev) => [res.data, ...prev]);
       // Auto-select uploaded document
       setSelectedDocumentIds((prev) => Array.from(new Set([...prev, res.data._id])));
+    }
+    return res;
+  };
+
+  const endConversation = async (id = currentConversation?._id) => {
+    if (!id) return;
+    const res = await chatService.endConversation(id);
+    if (res.success) {
+      setConversations((prev) =>
+        prev.map((conversation) =>
+          conversation._id === id ? { ...conversation, status: 'CLOSING' } : conversation
+        )
+      );
+      if (currentConversation?._id === id) {
+        setCurrentConversation((previous) => ({ ...previous, status: 'CLOSING' }));
+      }
+      const refreshStatus = async (remainingAttempts) => {
+        try {
+          const latest = await chatService.getConversationById(id);
+          const updated = latest.data?.conversation;
+          if (!latest.success || !updated) return;
+          setConversations((previous) =>
+            previous.map((conversation) => conversation._id === id ? updated : conversation)
+          );
+          if (currentConversation?._id === id) setCurrentConversation(updated);
+          if (
+            remainingAttempts > 0 &&
+            ['CLOSING', 'CLEANUP_PENDING'].includes(updated.status)
+          ) {
+            window.setTimeout(() => refreshStatus(remainingAttempts - 1), 2000);
+          }
+        } catch (error) {
+          console.error('Failed to refresh conversation cleanup status:', error);
+        }
+      };
+      window.setTimeout(() => refreshStatus(15), 1000);
     }
     return res;
   };
@@ -132,6 +192,16 @@ export const ChatProvider = ({ children }) => {
     }
   };
 
+  const reprocessDocument = async (id) => {
+    const res = await documentService.reprocessDocument(id);
+    if (res.success && res.data) {
+      setDocuments((previous) =>
+        previous.map((document) => document._id === id ? res.data : document)
+      );
+    }
+    return res;
+  };
+
   const stopGeneration = () => {
     if (abortControllerRef.current) {
       abortControllerRef.current.abort();
@@ -141,6 +211,22 @@ export const ChatProvider = ({ children }) => {
 
   const sendMessage = async (content) => {
     if (!content.trim() || isStreaming) return;
+    let targetConversation = currentConversation;
+    if (!targetConversation) {
+      try {
+        const created = await chatService.createConversation();
+        if (!created.success || !created.data) {
+          throw new Error(created.message || 'Could not create a conversation.');
+        }
+        targetConversation = created.data;
+        setCurrentConversation(targetConversation);
+        setConversations((prev) => [targetConversation, ...prev]);
+      } catch (error) {
+        console.error('Failed to create conversation:', error);
+        return;
+      }
+    }
+    if (targetConversation.status && targetConversation.status !== 'ACTIVE') return;
 
     const userMessage = {
       _id: `temp_user_${Date.now()}`,
@@ -159,7 +245,7 @@ export const ChatProvider = ({ children }) => {
 
     let accumulatedAnswer = '';
     let accumulatedCitations = [];
-    let targetConversationId = currentConversation?._id || 'new';
+    const targetConversationId = targetConversation._id;
 
     await chatService.streamMessage({
       conversationId: targetConversationId,
@@ -167,11 +253,7 @@ export const ChatProvider = ({ children }) => {
       documentIds: selectedDocumentIds,
       signal: controller.signal,
       onInit: (initData) => {
-        if (!currentConversation) {
-          setCurrentConversation({
-            _id: initData.conversationId,
-            title: initData.title
-          });
+        if (initData.conversationId === targetConversationId) {
           loadConversations();
         }
       },
@@ -235,6 +317,8 @@ export const ChatProvider = ({ children }) => {
         deleteConversation,
         uploadDocument,
         removeDocument,
+        reprocessDocument,
+        endConversation,
         sendMessage,
         regenerateMessage,
         stopGeneration,

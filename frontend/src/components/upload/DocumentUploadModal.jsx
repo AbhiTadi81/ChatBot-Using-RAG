@@ -6,7 +6,6 @@ import {
   FileText,
   X,
   Trash2,
-  CheckCircle2,
   Loader2,
   AlertCircle,
   Layers,
@@ -16,10 +15,12 @@ import {
 const DocumentUploadModal = ({ isOpen, onClose }) => {
   const {
     documents,
+    currentConversation,
     uploadDocument,
     removeDocument,
     selectedDocumentIds,
-    setSelectedDocumentIds
+    setSelectedDocumentIds,
+    loadDocuments
   } = useChat();
 
   const [dragOver, setDragOver] = useState(false);
@@ -28,6 +29,10 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState('');
   const fileInputRef = useRef(null);
+
+  const conversationDocuments = currentConversation
+    ? documents.filter((document) => document.conversationId === currentConversation._id)
+    : [];
 
   if (!isOpen) return null;
 
@@ -59,28 +64,39 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
 
     setError('');
     setUploading(true);
-    setUploadProgress(10);
-    setUploadStage('Uploading document to gateway...');
+    setUploadProgress(5);
+    setUploadStage('Uploading document to secure storage...');
 
     try {
       const progressTracker = (pct) => {
-        setUploadProgress(Math.min(pct, 45));
+        if (pct >= 100) {
+          setUploadStage('Saving the document and queuing background processing...');
+          setUploadProgress(48);
+        } else {
+          setUploadProgress(Math.min(5 + Math.round(pct * 0.4), 45));
+        }
       };
-
-      setTimeout(() => {
-        setUploadStage('Parsing text and semantic chunking (500 tokens)...');
-        setUploadProgress(60);
-      }, 700);
-
-      setTimeout(() => {
-        setUploadStage('Generating 1024-dim embeddings & indexing in Pinecone...');
-        setUploadProgress(85);
-      }, 1600);
 
       const res = await uploadDocument(file, progressTracker);
       if (res.success) {
-        setUploadProgress(100);
-        setUploadStage('Ready! Document indexed.');
+        setUploadProgress(50);
+        setUploadStage('Document stored. Processing in the background...');
+        let status = res.data?.ingestionStatus || 'PROCESSING';
+        for (let attempt = 0; attempt < 30 && status === 'PROCESSING'; attempt += 1) {
+          await new Promise((resolve) => window.setTimeout(resolve, 2000));
+          const refreshed = await loadDocuments(res.data?.conversationId);
+          const currentDocument = refreshed.find((item) => item._id === res.data?._id);
+          status = currentDocument?.ingestionStatus || status;
+          if (status === 'COMPLETED') {
+            setUploadProgress(100);
+            setUploadStage('Document indexed and ready.');
+          } else if (status === 'FAILED') {
+            throw new Error(currentDocument.ingestionError || 'Document processing failed.');
+          }
+        }
+        if (status === 'PROCESSING') {
+          setUploadStage('Still processing. You can continue chatting and check back shortly.');
+        }
         setTimeout(() => {
           setUploading(false);
           setUploadProgress(0);
@@ -105,7 +121,7 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
   };
 
   const selectAll = () => {
-    setSelectedDocumentIds(documents.map((d) => d._id));
+    setSelectedDocumentIds(conversationDocuments.map((d) => d._id));
   };
 
   const deselectAll = () => {
@@ -200,11 +216,11 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
           </div>
 
           {/* Uploaded Documents List */}
-          {documents.length > 0 && (
+          {conversationDocuments.length > 0 && (
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                  Uploaded Documents ({documents.length})
+                  Conversation Documents ({conversationDocuments.length})
                 </span>
                 <div className="flex items-center gap-3 text-xs">
                   <button onClick={selectAll} className="text-[#3730FF] hover:underline font-bold cursor-pointer">
@@ -218,7 +234,7 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
               </div>
 
               <div className="space-y-2.5">
-                {documents.map((doc) => {
+                {conversationDocuments.map((doc) => {
                   const isSelected = selectedDocumentIds.includes(doc._id);
                   return (
                     <div
@@ -288,7 +304,7 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
             type="button"
             onClick={() => {
               if (uploading) return;
-              if (documents.length === 0) {
+              if (conversationDocuments.length === 0) {
                 fileInputRef.current?.click();
               } else {
                 onClose();

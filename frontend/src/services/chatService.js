@@ -26,6 +26,11 @@ export const chatService = {
     return res.data;
   },
 
+  async endConversation(id) {
+    const res = await api.post(`/chat/conversations/${id}/end`);
+    return res.data;
+  },
+
   async streamMessage({
     conversationId,
     message,
@@ -40,6 +45,7 @@ export const chatService = {
     const token = localStorage.getItem('beyond_token');
 
     let isCompleted = false;
+    let hasFailed = false;
     const notifyDone = () => {
       if (!isCompleted) {
         isCompleted = true;
@@ -96,8 +102,10 @@ export const chatService = {
                   onCitations(data.citations);
                 } else if (data.type === 'done') {
                   notifyDone();
-                } else if (data.type === 'error' && onError) {
-                  onError(new Error(data.message));
+                } else if (data.type === 'error') {
+                  hasFailed = true;
+                  isCompleted = true;
+                  if (onError) onError(new Error(data.message));
                 }
               } catch (parseErr) {
                 console.warn('[SSE Parse Error]', parseErr, dataStr);
@@ -107,11 +115,13 @@ export const chatService = {
         }
       }
 
-      notifyDone();
+      if (!hasFailed) notifyDone();
     } catch (err) {
       if (err.name === 'AbortError') {
-        notifyDone();
+        isCompleted = true;
       } else {
+        hasFailed = true;
+        isCompleted = true;
         if (onError) onError(err);
       }
     }

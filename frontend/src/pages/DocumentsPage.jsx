@@ -6,15 +6,13 @@ import {
   FileText,
   UploadCloud,
   Trash2,
-  CheckCircle2,
   Search,
-  Layers,
-  ArrowRight
+  RefreshCw
 } from 'lucide-react';
 import DocumentUploadModal from '../components/upload/DocumentUploadModal';
 
 const DocumentsPage = () => {
-  const { documents, removeDocument } = useChat();
+  const { documents, removeDocument, reprocessDocument } = useChat();
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -53,7 +51,7 @@ const DocumentsPage = () => {
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Indexed Chunks</span>
             <div className="flex items-baseline gap-2 mt-2">
               <p className="text-3xl font-extrabold text-brand-blue tracking-tight">{totalChunks}</p>
-              <span className="text-[11px] font-semibold text-brand-blue bg-blue-50 px-2 py-0.5 rounded-full border border-brand-blue/20">1024-dim</span>
+              <span className="text-[11px] font-semibold text-brand-blue bg-blue-50 px-2 py-0.5 rounded-full border border-brand-blue/20">3072-dim</span>
             </div>
           </div>
           <div className="bg-white rounded-2xl p-6 border border-brand-iceBorder shadow-subtle hover:shadow-card transition-all duration-200">
@@ -129,13 +127,40 @@ const DocumentsPage = () => {
                       <td className="py-4 text-slate-600 font-medium">{doc.pageCount || 1}</td>
                       <td className="py-4 text-brand-blue font-bold">{doc.chunksCount || 0}</td>
                       <td className="py-4">
-                        <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2.5 py-1 rounded-full inline-flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                          <span>READY</span>
+                        <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full inline-flex items-center gap-1.5 ${
+                          doc.ingestionStatus === 'COMPLETED'
+                            ? 'text-emerald-800 bg-emerald-50 border border-emerald-200/80'
+                            : doc.ingestionStatus === 'FAILED'
+                              ? 'text-rose-800 bg-rose-50 border border-rose-200/80'
+                              : 'text-amber-800 bg-amber-50 border border-amber-200/80'
+                        }`}>
+                          <span className={`w-1.5 h-1.5 rounded-full ${
+                            doc.ingestionStatus === 'COMPLETED'
+                              ? 'bg-emerald-500'
+                              : doc.ingestionStatus === 'FAILED'
+                                ? 'bg-rose-500'
+                                : 'bg-amber-500'
+                          }`}></span>
+                          <span>{doc.ingestionStatus || 'UPLOADED'}</span>
                         </span>
                       </td>
                       <td className="py-4 text-slate-500 font-medium">{formatTimeAgo(doc.createdAt)}</td>
                       <td className="py-4 text-right pr-3">
+                        {['FAILED', 'PROCESSING'].includes(doc.ingestionStatus) && (
+                          <button
+                            onClick={async () => {
+                              try {
+                                await reprocessDocument(doc._id);
+                              } catch (error) {
+                                window.alert(error.response?.data?.message || 'Could not retry document processing.');
+                              }
+                            }}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-brand-blue hover:bg-blue-50 transition-colors"
+                            title="Retry document processing"
+                          >
+                            <RefreshCw className="w-4 h-4" />
+                          </button>
+                        )}
                         <button
                           onClick={() => {
                             if (window.confirm(`Delete ${doc.originalName || doc.filename}?`)) {
