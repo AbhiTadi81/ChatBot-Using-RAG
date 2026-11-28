@@ -2,14 +2,14 @@ from typing import List, Dict, Any, Tuple, AsyncGenerator
 from app.services.retrieval_service import retrieval_service
 from app.services.llm_service import llm_service
 from app.schemas.chat import CitationSchema, ChatResponse
-from app.core.logging import logger
+from app.core.conversation import conversation_namespace
 
 class RAGService:
     async def answer_query(
         self,
         query: str,
+        conversation_id: str,
         document_ids: List[str] = None,
-        namespace: str = None,
         top_k: int = 5
     ) -> ChatResponse:
         """
@@ -23,7 +23,7 @@ class RAGService:
             query=query,
             k=top_k,
             document_ids=document_ids,
-            namespace=namespace
+            namespace=conversation_namespace(conversation_id)
         )
 
         context, citations = self._prepare_context_and_citations(chunks)
@@ -39,8 +39,8 @@ class RAGService:
     async def stream_query(
         self,
         query: str,
+        conversation_id: str,
         document_ids: List[str] = None,
-        namespace: str = None,
         top_k: int = 5
     ) -> AsyncGenerator[Dict[str, Any], None]:
         """
@@ -50,7 +50,7 @@ class RAGService:
             query=query,
             k=top_k,
             document_ids=document_ids,
-            namespace=namespace
+            namespace=conversation_namespace(conversation_id)
         )
 
         context, citations = self._prepare_context_and_citations(chunks)

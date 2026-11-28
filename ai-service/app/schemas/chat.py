@@ -1,4 +1,4 @@
-from typing import List, Optional, Dict, Any
+from typing import List, Optional
 from pydantic import BaseModel, Field
 
 class MessageSchema(BaseModel):
@@ -17,10 +17,9 @@ class CitationSchema(BaseModel):
 
 class ChatRequest(BaseModel):
     query: str
-    conversation_id: Optional[str] = None
+    conversation_id: str = Field(..., pattern=r"^[a-fA-F0-9]{24}$")
     conversation_history: Optional[List[MessageSchema]] = []
     document_ids: Optional[List[str]] = []
-    namespace: Optional[str] = None
     temperature: Optional[float] = 0.2
     top_k: Optional[int] = 5
 

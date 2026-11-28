@@ -1,6 +1,9 @@
 const mongoose = require('mongoose');
 const Document = require('../models/Document');
+const Conversation = require('../models/Conversation');
 const gridFsService = require('../services/gridFsService');
+const jobQueue = require('../services/jobQueue');
+const cacheService = require('../services/cacheService');
 const aiServiceClient = require('../services/aiServiceClient');
 const { sendSuccess, sendError } = require('../utils/responseUtils');
 
@@ -28,6 +31,18 @@ class DocumentController {
       if (!req.file) {
         return sendError(res, 400, 'Please select a PDF document to upload.');
       }
+      const { conversationId } = req.body;
+      if (!mongoose.isValidObjectId(conversationId)) {
+        return sendError(res, 400, 'A valid conversationId is required.');
+      }
+      const conversation = await Conversation.findOne({
+        _id: conversationId,
+        userId: req.user._id,
+        $or: [{ status: 'ACTIVE' }, { status: { $exists: false } }]
+      });
+      if (!conversation) {
+        return sendError(res, 404, 'Active conversation not found.');
+      }
 
       // 1. File Type and Content Verification
       if (req.file.mimetype !== 'application/pdf') {
@@ -39,7 +54,6 @@ class DocumentController {
       }
 
       const docId = new mongoose.Types.ObjectId();
-      const namespace = `user_${req.user._id}`;
       const originalFilename = req.file.originalname.trim();
       const storedFilename = `${docId.toString()}_${originalFilename}`;
 
@@ -58,6 +72,7 @@ class DocumentController {
       const doc = await Document.create({
         _id: docId,
         userId: req.user._id,
+        conversationId: conversation._id,
         originalFilename,
         storedFilename,
         mimeType: req.file.mimetype || 'application/pdf',
@@ -65,48 +80,33 @@ class DocumentController {
         gridFsFileId,
         uploadDate: new Date(),
         ingestionStatus: 'PROCESSING',
-        processingStartedAt: new Date(),
-        vectorNamespace: namespace,
+        vectorNamespace: `conversation_${conversation._id.toString().toLowerCase()}`,
         embeddingModel: 'gemini-embedding-001 / 3072-dim',
         totalPages: 0,
         totalChunks: 0,
         vectorIds: []
       });
 
-      // 4. Ingest and index vectors via Python AI Microservice
+      conversation.documentIds.addToSet(doc._id);
+      conversation.lastMessageAt = new Date();
+      await conversation.save();
+
       try {
-        const aiResult = await aiServiceClient.uploadDocument(
-          req.file.buffer,
-          originalFilename,
-          req.file.mimetype,
-          docId.toString(),
-          namespace,
-          req.user._id.toString()
-        );
-
-        const data = aiResult.data || {};
-        doc.ingestionStatus = 'COMPLETED';
-        doc.totalPages = data.page_count || 1;
-        doc.totalChunks = data.chunks_count || 0;
-        doc.vectorIds = data.vector_ids || [];
-        doc.processingCompletedAt = new Date();
-        doc.ingestionError = '';
-        await doc.save();
-
-        return sendSuccess(res, 201, 'Document uploaded and indexed successfully', doc);
-      } catch (ingestErr) {
-        console.error('[Ingestion Pipeline Failure]', ingestErr.message);
+        await jobQueue.enqueueIngestion({
+          documentId: doc._id.toString(),
+          conversationId: conversation._id.toString(),
+          userId: req.user._id.toString(),
+          filename: originalFilename
+        });
+        await cacheService.invalidateUser(req.user._id);
+      } catch (queueError) {
         doc.ingestionStatus = 'FAILED';
-        doc.ingestionError = ingestErr.response?.data?.detail || ingestErr.message;
+        doc.ingestionError = 'Ingestion could not be queued in MongoDB. Please retry.';
         await doc.save();
-
-        return sendSuccess(
-          res,
-          201,
-          'Document uploaded to GridFS; background vector indexing failed. You can reprocess it anytime.',
-          doc
-        );
+        await cacheService.invalidateUser(req.user._id);
+        throw queueError;
       }
+      return sendSuccess(res, 202, 'Document uploaded; ingestion is queued.', doc);
     } catch (error) {
       console.error('[Document Upload Error]', error.message);
       next(error);
@@ -119,7 +119,24 @@ class DocumentController {
    */
   async getDocuments(req, res, next) {
     try {
-      const documents = await Document.find({ userId: req.user._id }).sort({ uploadDate: -1 });
+      const filter = { userId: req.user._id };
+      if (req.query.conversationId) {
+        if (!mongoose.isValidObjectId(req.query.conversationId)) {
+          return sendError(res, 400, 'Invalid conversationId.');
+        }
+        filter.conversationId = req.query.conversationId;
+      }
+      const cacheKey = cacheService.userKey(
+        req.user._id,
+        req.query.conversationId ? `documents:${req.query.conversationId}` : 'documents:all'
+      );
+      const cachedDocuments = await cacheService.get(cacheKey);
+      if (cachedDocuments !== null) {
+        return sendSuccess(res, 200, 'Documents retrieved successfully', cachedDocuments);
+      }
+
+      const documents = await Document.find(filter).sort({ uploadDate: -1 });
+      await cacheService.set(cacheKey, documents, 10);
       return sendSuccess(res, 200, 'Documents retrieved successfully', documents);
     } catch (error) {
       next(error);
@@ -234,42 +251,37 @@ class DocumentController {
         return sendError(res, 400, 'Document binary is missing from GridFS storage');
       }
 
-      // 1. Retrieve original PDF binary from GridFS
-      const pdfBuffer = await gridFsService.downloadPDFBuffer(document.gridFsFileId);
+      const conversation = await Conversation.findOne({
+        _id: document.conversationId,
+        userId: req.user._id,
+        $or: [{ status: 'ACTIVE' }, { status: { $exists: false } }]
+      });
+      if (!conversation) {
+        return sendError(res, 409, 'Documents can only be reprocessed in an active conversation.');
+      }
 
-      // 2. Update status to PROCESSING
       document.ingestionStatus = 'PROCESSING';
       document.ingestionError = '';
       document.processingStartedAt = new Date();
       await document.save();
+      await cacheService.invalidateUser(req.user._id);
 
-      // 3. Re-execute vector extraction, chunking, and Pinecone upsert
       try {
-        const aiResult = await aiServiceClient.uploadDocument(
-          pdfBuffer,
-          document.originalFilename,
-          document.mimeType,
-          document._id.toString(),
-          document.vectorNamespace,
-          req.user._id.toString()
-        );
-
-        const data = aiResult.data || {};
-        document.ingestionStatus = 'COMPLETED';
-        document.totalPages = data.page_count || 1;
-        document.totalChunks = data.chunks_count || 0;
-        document.vectorIds = data.vector_ids || [];
-        document.processingCompletedAt = new Date();
-        document.ingestionError = '';
-        await document.save();
-
-        return sendSuccess(res, 200, 'Document reprocessed and indexed successfully', document);
-      } catch (ingestErr) {
+        await jobQueue.enqueueIngestion({
+          documentId: document._id.toString(),
+          conversationId: document.conversationId.toString(),
+          userId: req.user._id.toString(),
+          filename: document.originalFilename
+        });
+        await cacheService.invalidateUser(req.user._id);
+      } catch (queueError) {
         document.ingestionStatus = 'FAILED';
-        document.ingestionError = ingestErr.response?.data?.detail || ingestErr.message;
+        document.ingestionError = 'Reprocessing could not be queued in MongoDB. Please retry.';
         await document.save();
-        return sendError(res, 500, `Reprocessing failed: ${document.ingestionError}`);
+        await cacheService.invalidateUser(req.user._id);
+        throw queueError;
       }
+      return sendSuccess(res, 202, 'Document reprocessing is queued', document);
     } catch (error) {
       next(error);
     }
@@ -289,25 +301,25 @@ class DocumentController {
       if (!document) {
         return sendError(res, 404, 'Document not found');
       }
-
-      // 1. Delete Pinecone vectors
-      try {
-        await aiServiceClient.deleteDocument(document._id.toString(), document.vectorNamespace);
-      } catch (aiErr) {
-        console.warn(`[Pinecone Clean Warning] ${aiErr.message}`);
+      if (document.ingestionStatus === 'PROCESSING') {
+        return sendError(res, 409, 'Wait for document processing to finish before deleting it.');
       }
 
-      // 2. Delete original PDF from GridFS
+      await aiServiceClient.deleteDocument(
+        document._id.toString(),
+        document.conversationId.toString()
+      );
+
       if (document.gridFsFileId) {
-        try {
-          await gridFsService.deletePDF(document.gridFsFileId);
-        } catch (gridFsErr) {
-          console.warn(`[GridFS Clean Warning] ${gridFsErr.message}`);
-        }
+        await gridFsService.deletePDF(document.gridFsFileId);
       }
 
-      // 3. Delete MongoDB metadata document
       await Document.deleteOne({ _id: document._id });
+      await Conversation.updateOne(
+        { _id: document.conversationId, userId: req.user._id },
+        { $pull: { documentIds: document._id } }
+      );
+      await cacheService.invalidateUser(req.user._id);
 
       return sendSuccess(res, 200, 'Document deleted successfully');
     } catch (error) {

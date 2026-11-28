@@ -8,6 +8,11 @@ const documentSchema = new mongoose.Schema(
       required: true,
       index: true
     },
+    conversationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Conversation',
+      index: true
+    },
     originalFilename: {
       type: String,
       required: true,
@@ -121,5 +126,6 @@ documentSchema.virtual('processingStatus').get(function () {
 documentSchema.index({ userId: 1, uploadDate: -1 });
 documentSchema.index({ userId: 1, createdAt: -1 });
 documentSchema.index({ userId: 1, ingestionStatus: 1 });
+documentSchema.index({ userId: 1, conversationId: 1, ingestionStatus: 1 });
 
 module.exports = mongoose.model('Document', documentSchema);
