@@ -1,5 +1,5 @@
 const User = require('../models/User');
-const { sendSuccess, sendError } = require('../utils/responseUtils');
+const { sendSuccess } = require('../utils/responseUtils');
 
 class UserController {
   async updateProfile(req, res, next) {

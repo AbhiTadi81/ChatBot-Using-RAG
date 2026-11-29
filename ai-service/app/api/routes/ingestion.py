@@ -10,9 +10,9 @@ async def process_ingestion(request: IngestionRequest):
     try:
         result = document_service.process_document(
             document_id=request.document_id,
+            conversation_id=request.conversation_id,
             filename=request.filename,
-            file_path=request.file_path,
-            namespace=request.namespace
+            file_path=request.file_path
         )
         return IngestionResponse(
             status="completed",
@@ -20,7 +20,12 @@ async def process_ingestion(request: IngestionRequest):
             filename=request.filename,
             page_count=result["page_count"],
             chunks_count=result["chunks_count"],
-            dimension=settings.PINECONE_DIMENSION
+            dimension=result.get("dimension", settings.PINECONE_DENSE_DIMENSION),
+            dense_model=result.get("dense_model"),
+            sparse_model=result.get("sparse_model"),
+            vector_index=result.get("vector_index"),
+            sparse_index=result.get("sparse_index"),
+            ingestion_version=result.get("ingestion_version")
         )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Ingestion failed: {str(e)}")

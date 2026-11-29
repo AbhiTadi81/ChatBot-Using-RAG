@@ -76,30 +76,9 @@ if (env.MAILJET_API_KEY && env.MAILJET_SECRET_KEY) {
   }
 }
 
-// Verification function on startup
-const verifyTransporter = async () => {
-  if (smtpTransporter) {
-    try {
-      await smtpTransporter.verify();
-      console.log(`[Email Infrastructure] Connected and verified: ${activeProvider}`);
-      return true;
-    } catch (err) {
-      console.warn(`[Email Infrastructure] Transporter verification warning (${activeProvider}): ${err.message}`);
-      return false;
-    }
-  } else if (mailjetClient) {
-    console.log(`[Email Infrastructure] Initialized with Mailjet API provider`);
-    return true;
-  } else {
-    console.warn('[Email Infrastructure] No email provider configured (Running in development fallback mode)');
-    return false;
-  }
-};
-
 module.exports = {
   smtpTransporter,
   mailjetClient,
   activeProvider,
-  maskEmail,
-  verifyTransporter
+  maskEmail
 };

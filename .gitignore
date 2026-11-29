@@ -1,42 +1,70 @@
-# Environment variables
+# ==============================================================================
+# Environment & Secrets
+# ==============================================================================
 .env
 .env.*
-.env.local
-.env.production
 !.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+*.crt
 
-# Python
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
-.venv/
-venv/
-ENV/
-env/
-.pytest_cache/
-*.egg-info/
-
-# Node
+# ==============================================================================
+# Node.js Dependencies & Artifacts
+# ==============================================================================
 node_modules/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
 
-# Build outputs
+# ==============================================================================
+# Python Virtual Environments, Caches & Test Artifacts
+# ==============================================================================
+.venv/
+venv/
+ENV/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+coverage.xml
+
+# ==============================================================================
+# Frontend Build, Coverage & Hosting Artifacts
+# ==============================================================================
 dist/
 build/
+coverage/
+.nyc_output/
 .vercel
 
-# Runtime uploads & temporary local files (MongoDB GridFS handles permanent persistence)
-uploads/*.pdf
-ai-service/uploads/*.pdf
-ai-service/uploads/chunks_registry.json
-
-# Logs
-*.log
+# ==============================================================================
+# Model Caches, Runtime Uploads, Logs & Temp Files
+# ==============================================================================
+uploads/
+ai-service/uploads/
+.cache/
+.huggingface/
 logs/
+*.log
+tmp/
+temp/
+*.tmp
 
-# Operating System Files
+# ==============================================================================
+# IDE & Operating System Files
+# ==============================================================================
+.vscode/
+.idea/
+*.swp
 .DS_Store
 Thumbs.db

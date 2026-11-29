@@ -11,8 +11,11 @@ async def verify_service_secret(
     """
     expected_secret = settings.AI_SERVICE_SECRET
     if not expected_secret:
-        # If no secret configured in development, allow request with warning
-        return True
+        logger.error("AI_SERVICE_SECRET is not configured; internal requests are disabled.")
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Internal service authentication is not configured."
+        )
 
     if not x_service_secret or x_service_secret != expected_secret:
         logger.warning("Unauthorized internal service request rejected: Missing or invalid x-service-secret header")

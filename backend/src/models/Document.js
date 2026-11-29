@@ -71,7 +71,31 @@ const documentSchema = new mongoose.Schema(
     },
     embeddingModel: {
       type: String,
-      default: 'gemini-embedding-001 / 3072-dim'
+      default: 'BAAI/bge-m3 / 1024-dim'
+    },
+    denseEmbeddingModel: {
+      type: String,
+      default: 'BAAI/bge-m3'
+    },
+    sparseEmbeddingModel: {
+      type: String,
+      default: 'prithivida/Splade_PP_en_v1'
+    },
+    denseDimension: {
+      type: Number,
+      default: 1024
+    },
+    vectorIndexName: {
+      type: String,
+      default: ''
+    },
+    sparseIndexName: {
+      type: String,
+      default: ''
+    },
+    ingestionVersion: {
+      type: Number,
+      default: 2
     },
     vectorNamespace: {
       type: String,

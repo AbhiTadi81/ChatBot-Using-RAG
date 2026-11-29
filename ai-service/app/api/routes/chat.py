@@ -12,9 +12,10 @@ async def chat_endpoint(request: ChatRequest):
     try:
         response = await rag_service.answer_query(
             query=request.query,
+            conversation_id=request.conversation_id,
             document_ids=request.document_ids,
-            namespace=request.namespace,
-            top_k=request.top_k or 5
+            top_k=request.top_k or 8,
+            retrieval_mode=request.retrieval_mode
         )
         return response
     except Exception as e:
@@ -34,9 +35,10 @@ async def chat_stream_endpoint(request: ChatRequest):
         try:
             async for event in rag_service.stream_query(
                 query=request.query,
+                conversation_id=request.conversation_id,
                 document_ids=request.document_ids,
-                namespace=request.namespace,
-                top_k=request.top_k or 5
+                top_k=request.top_k or 8,
+                retrieval_mode=request.retrieval_mode
             ):
                 payload = json.dumps(event)
                 yield f"data: {payload}\n\n"

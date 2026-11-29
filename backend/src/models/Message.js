@@ -9,6 +9,12 @@ const citationSchema = new mongoose.Schema(
     pageNumber: { type: Number, default: 1 },
     chunkId: { type: String, default: '' },
     score: { type: Number, default: 0 },
+    rerankScore: { type: Number, default: null },
+    rrfScore: { type: Number, default: null },
+    denseScore: { type: Number, default: null },
+    sparseScore: { type: Number, default: null },
+    retrievalSources: { type: [String], default: [] },
+    sectionHeading: { type: String, default: '' },
     snippet: { type: String, default: '' }
   },
   { _id: false }

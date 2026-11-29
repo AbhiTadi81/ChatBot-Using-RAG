@@ -78,7 +78,7 @@ const Sidebar = ({ mobileOpen, onCloseMobile }) => {
   };
 
   const handleNewChat = () => {
-    startNewChat();
+    startNewChat(true);
     if (onCloseMobile) onCloseMobile();
   };
 
@@ -142,8 +142,23 @@ const Sidebar = ({ mobileOpen, onCloseMobile }) => {
                   {conv.title || 'New Conversation'}
                 </p>
                 <p className="text-[10px] text-slate-400 truncate mt-0.5">
-                  {formatTimeAgo(conv.updatedAt || conv.createdAt)}
+                  {formatTimeAgo(conv.updatedAt || conv.createdAt)} &bull; {conv.documentIds?.length || 0} docs &bull; {conv.messageCount || 0} msgs
                 </p>
+                {conv.status && conv.status !== 'ACTIVE' && (
+                  <span
+                    className={`inline-block mt-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${
+                      conv.status === 'CLOSED'
+                        ? 'bg-slate-100 text-slate-600 border-slate-200'
+                        : 'bg-amber-50 text-amber-700 border-amber-200'
+                    }`}
+                  >
+                    {conv.status === 'CLOSED'
+                      ? 'Closed'
+                      : conv.status === 'CLEANUP_PENDING'
+                        ? 'Cleanup Pending'
+                        : 'Closing'}
+                  </span>
+                )}
               </div>
             </div>
 

@@ -1,6 +1,8 @@
 import React, { useState, useRef } from 'react';
 import { useChat } from '../../hooks/useChat';
+import { documentService } from '../../services/documentService';
 import { formatBytes } from '../../utils/formatters';
+import ConfirmModal from '../common/ConfirmModal';
 import {
   UploadCloud,
   FileText,
@@ -9,8 +11,40 @@ import {
   Loader2,
   AlertCircle,
   Layers,
-  Check
+  Check,
+  Download,
+  RefreshCw
 } from 'lucide-react';
+
+const INGESTION_STAGES = {
+  UPLOADED: { label: 'Document uploaded', pct: 25, badge: 'bg-blue-50 text-brand-blue border-brand-blue/20' },
+  PROCESSING: { label: 'Queued for processing', pct: 35, badge: 'bg-blue-50 text-brand-blue border-brand-blue/20' },
+  EXTRACTING: { label: 'Extracting PDF text', pct: 50, badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  CHUNKING: { label: 'Splitting into chunks', pct: 65, badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  EMBEDDING: { label: 'Generating embeddings', pct: 80, badge: 'bg-violet-50 text-violet-700 border-violet-200' },
+  INDEXING: { label: 'Indexing in Pinecone', pct: 92, badge: 'bg-amber-50 text-amber-700 border-amber-200' },
+  COMPLETED: { label: 'Completed', pct: 100, badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  FAILED: { label: 'Failed', pct: 0, badge: 'bg-rose-50 text-rose-700 border-rose-200' }
+};
+
+const NON_TERMINAL_STATUSES = ['UPLOADED', 'PROCESSING', 'EXTRACTING', 'CHUNKING', 'EMBEDDING', 'INDEXING'];
+
+const hasPdfMagicHeader = async (file) => {
+  try {
+    const buffer = await file.slice(0, 5).arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    return (
+      bytes.length >= 5 &&
+      bytes[0] === 0x25 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x44 &&
+      bytes[3] === 0x46 &&
+      bytes[4] === 0x2d
+    );
+  } catch {
+    return false;
+  }
+};
 
 const DocumentUploadModal = ({ isOpen, onClose }) => {
   const {
@@ -18,17 +52,22 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
     currentConversation,
     uploadDocument,
     removeDocument,
+    reprocessDocument,
     selectedDocumentIds,
-    setSelectedDocumentIds,
-    loadDocuments
+    setSelectedDocumentIds
   } = useChat();
 
   const [dragOver, setDragOver] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadStage, setUploadStage] = useState('');
+  const [uploadNotice, setUploadNotice] = useState('');
   const [uploadProgress, setUploadProgress] = useState(0);
   const [error, setError] = useState('');
+  const [docToDelete, setDocToDelete] = useState(null);
+  const [deletingDoc, setDeletingDoc] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const fileInputRef = useRef(null);
+  const uploadLockRef = useRef(false);
 
   const conversationDocuments = currentConversation
     ? documents.filter((document) => document.conversationId === currentConversation._id)
@@ -39,76 +78,88 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
   const handleFileDrop = (e) => {
     e.preventDefault();
     setDragOver(false);
-    const files = e.dataTransfer.files;
+    if (uploadLockRef.current) return;
+    const files = Array.from(e.dataTransfer.files || []);
     if (files.length > 0) {
-      processSelectedFile(files[0]);
+      processSelectedFiles(files);
     }
   };
 
   const handleFileInput = (e) => {
-    const files = e.target.files;
-    if (files && files.length > 0) {
-      processSelectedFile(files[0]);
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (uploadLockRef.current) return;
+    if (files.length > 0) {
+      processSelectedFiles(files);
     }
   };
 
-  const processSelectedFile = async (file) => {
-    if (!file.name.toLowerCase().endsWith('.pdf')) {
-      setError('Only PDF documents are supported at this time.');
-      return;
-    }
-    if (file.size > 25 * 1024 * 1024) {
-      setError('File size exceeds the 25 MB limit.');
+  const processSelectedFiles = async (files) => {
+    if (uploadLockRef.current) return;
+    setError('');
+    setUploadNotice('');
+
+    if (currentConversation?.status && currentConversation.status !== 'ACTIVE') {
+      setError('Cannot upload files to an ended conversation. Start a new chat to continue.');
       return;
     }
 
-    setError('');
+    const allowedMimes = new Set(['application/pdf', 'application/x-pdf', 'application/octet-stream', '']);
+    for (const file of files) {
+      if (!file.name.toLowerCase().endsWith('.pdf') || !allowedMimes.has(file.mimetype || file.type || '')) {
+        setError(`'${file.name}' rejected: only PDF documents are supported.`);
+        return;
+      }
+      if (file.size === 0) {
+        setError(`'${file.name}' is empty (0 bytes) and cannot be uploaded.`);
+        return;
+      }
+      if (file.size > 25 * 1024 * 1024) {
+        setError(`'${file.name}' exceeds the 25 MB size limit.`);
+        return;
+      }
+      const validHeader = await hasPdfMagicHeader(file);
+      if (!validHeader) {
+        setError(`'${file.name}' is corrupted or not a genuine PDF (missing %PDF- signature).`);
+        return;
+      }
+    }
+
+    uploadLockRef.current = true;
     setUploading(true);
-    setUploadProgress(5);
-    setUploadStage('Uploading document to secure storage...');
 
     try {
-      const progressTracker = (pct) => {
-        if (pct >= 100) {
-          setUploadStage('Saving the document and queuing background processing...');
-          setUploadProgress(48);
-        } else {
-          setUploadProgress(Math.min(5 + Math.round(pct * 0.4), 45));
-        }
-      };
+      for (let i = 0; i < files.length; i += 1) {
+        const file = files[i];
+        const prefix = files.length > 1 ? `(${i + 1}/${files.length}) ` : '';
+        setUploadProgress(5);
+        setUploadStage(`${prefix}Uploading ${file.name} (${formatBytes(file.size)})...`);
 
-      const res = await uploadDocument(file, progressTracker);
-      if (res.success) {
-        setUploadProgress(50);
-        setUploadStage('Document stored. Processing in the background...');
-        let status = res.data?.ingestionStatus || 'PROCESSING';
-        for (let attempt = 0; attempt < 30 && status === 'PROCESSING'; attempt += 1) {
-          await new Promise((resolve) => window.setTimeout(resolve, 2000));
-          const refreshed = await loadDocuments(res.data?.conversationId);
-          const currentDocument = refreshed.find((item) => item._id === res.data?._id);
-          status = currentDocument?.ingestionStatus || status;
-          if (status === 'COMPLETED') {
-            setUploadProgress(100);
-            setUploadStage('Document indexed and ready.');
-          } else if (status === 'FAILED') {
-            throw new Error(currentDocument.ingestionError || 'Document processing failed.');
+        const progressTracker = (pct) => {
+          setUploadProgress(Math.max(5, Math.min(95, pct)));
+          if (pct >= 100) {
+            setUploadStage(`${prefix}Saving PDF to GridFS and queuing background indexing...`);
           }
+        };
+
+        const res = await uploadDocument(file, progressTracker);
+        if (!res.success) {
+          throw new Error(res.message || `Upload failed for ${file.name}`);
         }
-        if (status === 'PROCESSING') {
-          setUploadStage('Still processing. You can continue chatting and check back shortly.');
-        }
-        setTimeout(() => {
-          setUploading(false);
-          setUploadProgress(0);
-          setUploadStage('');
-        }, 1200);
-      } else {
-        setError(res.message || 'Upload processing failed.');
-        setUploading(false);
+        setUploadProgress(100);
+        setUploadStage(`${prefix}${file.name} uploaded successfully.`);
       }
+
+      setUploadNotice(
+        'PDF uploaded successfully. Document ingestion in progress — you can close this modal and track progress live in chat.'
+      );
     } catch (err) {
-      setError(err.response?.data?.message || err.message || 'Error processing document.');
+      setError(err.response?.data?.message || err.message || 'Upload failed. Please try again.');
+    } finally {
+      uploadLockRef.current = false;
       setUploading(false);
+      setUploadProgress(0);
+      setUploadStage('');
     }
   };
 
@@ -161,6 +212,13 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
             </div>
           )}
 
+          {uploadNotice && !error && (
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5 font-medium">
+              <Check className="w-4 h-4 flex-shrink-0 text-emerald-600" />
+              <span>{uploadNotice}</span>
+            </div>
+          )}
+
           {/* Drag & Drop Upload Zone */}
           <div
             onDragOver={(e) => {
@@ -180,6 +238,7 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
               ref={fileInputRef}
               type="file"
               accept=".pdf,application/pdf"
+              multiple
               onChange={handleFileInput}
               className="hidden"
             />
@@ -236,19 +295,21 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
               <div className="space-y-2.5">
                 {conversationDocuments.map((doc) => {
                   const isSelected = selectedDocumentIds.includes(doc._id);
+                  const stageInfo = INGESTION_STAGES[doc.ingestionStatus] || INGESTION_STAGES.PROCESSING;
+                  const isInFlight = NON_TERMINAL_STATUSES.includes(doc.ingestionStatus);
                   return (
                     <div
                       key={doc._id}
                       onClick={() => toggleSelectDoc(doc._id)}
-                      className={`p-3.5 rounded-2xl border flex items-center justify-between cursor-pointer transition-all ${
+                      className={`p-3.5 rounded-2xl border flex items-center justify-between gap-2 cursor-pointer transition-all ${
                         isSelected
                           ? 'bg-blue-50/60 border-[#3730FF]/50 shadow-2xs'
                           : 'bg-white border-[#D9EAF7] hover:bg-slate-50'
                       }`}
                     >
-                      <div className="flex items-center gap-3 overflow-hidden">
+                      <div className="flex items-center gap-3 overflow-hidden min-w-0">
                         <div
-                          className={`w-5 h-5 rounded-md flex items-center justify-center border transition-colors ${
+                          className={`w-5 h-5 rounded-md flex items-center justify-center border flex-shrink-0 transition-colors ${
                             isSelected
                               ? 'bg-[#3730FF] border-[#3730FF] text-white'
                               : 'border-slate-300 bg-white'
@@ -257,32 +318,69 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
                           {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                         </div>
                         <FileText className="w-5 h-5 text-rose-500 flex-shrink-0" />
-                        <div className="overflow-hidden">
-                          <h5 className="text-xs font-bold text-slate-900 truncate max-w-sm">
-                            {doc.originalName || doc.filename}
-                          </h5>
+                        <div className="overflow-hidden min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h5 className="text-xs font-bold text-slate-900 truncate max-w-[220px]">
+                              {doc.originalName || doc.filename}
+                            </h5>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border flex-shrink-0 ${stageInfo.badge}`}
+                            >
+                              {stageInfo.label}
+                            </span>
+                          </div>
                           <div className="text-[10px] text-slate-500 flex items-center gap-2 mt-0.5">
                             <span>{formatBytes(doc.fileSize)}</span>
                             <span>&bull;</span>
-                            <span>{doc.pageCount || 1} pages</span>
+                            <span>{doc.pageCount || 0} pages</span>
                             <span>&bull;</span>
                             <span>{doc.chunksCount || 0} chunks</span>
                           </div>
+                          {doc.ingestionStatus === 'FAILED' && doc.ingestionError && (
+                            <p className="text-[10px] text-rose-600 truncate mt-0.5">{doc.ingestionError}</p>
+                          )}
                         </div>
                       </div>
 
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (window.confirm(`Delete ${doc.originalName || doc.filename}?`)) {
-                            removeDocument(doc._id);
-                          }
-                        }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                        title="Delete document"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            documentService.openDocument(doc._id, doc.originalName || doc.filename, true);
+                          }}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-brand-blue hover:bg-blue-50 transition-colors"
+                          title="Download original PDF"
+                        >
+                          <Download className="w-4 h-4" />
+                        </button>
+                        {doc.ingestionStatus === 'FAILED' && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              reprocessDocument(doc._id);
+                            }}
+                            className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-50 transition-colors"
+                            title="Retry indexing"
+                          >
+                            <RefreshCw className="w-4 h-4" />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={isInFlight}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeleteError('');
+                            setDocToDelete(doc);
+                          }}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          title={isInFlight ? 'Wait for indexing to finish' : 'Delete document'}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -304,13 +402,9 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
             type="button"
             onClick={() => {
               if (uploading) return;
-              if (conversationDocuments.length === 0) {
-                fileInputRef.current?.click();
-              } else {
-                onClose();
-              }
+              fileInputRef.current?.click();
             }}
-            disabled={uploading}
+            disabled={uploading || (currentConversation?.status && currentConversation.status !== 'ACTIVE')}
             className="px-6 py-2.5 rounded-xl bg-[#3730FF] hover:bg-[#2D28E0] text-white text-xs font-bold shadow-xs transition-all active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {uploading ? (
@@ -319,11 +413,41 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
                 <span>Uploading...</span>
               </>
             ) : (
-              <span>Upload</span>
+              <span>{conversationDocuments.length > 0 ? 'Upload Another PDF' : 'Upload PDF'}</span>
             )}
           </button>
         </div>
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(docToDelete)}
+        title="Delete PDF?"
+        message={`Remove "${docToDelete?.originalName || docToDelete?.filename}" from this conversation and delete its indexed data?`}
+        keepLabel="Keep"
+        confirmLabel="Delete"
+        confirmingLabel="Deleting..."
+        loading={deletingDoc}
+        error={deleteError}
+        onCancel={() => {
+          if (!deletingDoc) {
+            setDocToDelete(null);
+            setDeleteError('');
+          }
+        }}
+        onConfirm={async () => {
+          if (!docToDelete) return;
+          setDeletingDoc(true);
+          setDeleteError('');
+          try {
+            await removeDocument(docToDelete._id);
+            setDocToDelete(null);
+          } catch (err) {
+            setDeleteError(err.response?.data?.message || err.message || 'Could not delete document.');
+          } finally {
+            setDeletingDoc(false);
+          }
+        }}
+      />
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppLayout from '../layouts/AppLayout';
+import ConfirmModal from '../components/common/ConfirmModal';
 import { useChat } from '../hooks/useChat';
 import { groupConversationsByDate, formatTimeAgo } from '../utils/formatters';
 import {
@@ -28,6 +29,8 @@ const ChatHistoryPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
+  const [convToDelete, setConvToDelete] = useState(null);
+  const [deletingConv, setDeletingConv] = useState(false);
 
   const filtered = conversations.filter((c) =>
     (c.title || 'New Conversation').toLowerCase().includes(searchQuery.toLowerCase())
@@ -47,10 +50,8 @@ const ChatHistoryPage = () => {
     setEditingId(null);
   };
 
-  const handleDelete = (id) => {
-    if (window.confirm('Delete this conversation permanently?')) {
-      deleteConversation(id);
-    }
+  const handleDelete = (conv) => {
+    setConvToDelete(conv);
   };
 
   const handleOpenConversation = (id) => {
@@ -131,7 +132,7 @@ const ChatHistoryPage = () => {
                       <Edit2 className="w-3.5 h-3.5 stroke-[2]" />
                     </button>
                     <button
-                      onClick={() => handleDelete(conv._id)}
+                      onClick={() => handleDelete(conv)}
                       className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                       title="Delete thread"
                     >
@@ -210,6 +211,29 @@ const ChatHistoryPage = () => {
           </div>
         )}
       </div>
+
+      <ConfirmModal
+        isOpen={Boolean(convToDelete)}
+        title="Delete conversation?"
+        message={`Permanently delete "${convToDelete?.title || 'New Conversation'}" and its message history?`}
+        keepLabel="Keep"
+        confirmLabel="Delete"
+        confirmingLabel="Deleting..."
+        loading={deletingConv}
+        onCancel={() => {
+          if (!deletingConv) setConvToDelete(null);
+        }}
+        onConfirm={async () => {
+          if (!convToDelete) return;
+          setDeletingConv(true);
+          try {
+            await deleteConversation(convToDelete._id);
+            setConvToDelete(null);
+          } finally {
+            setDeletingConv(false);
+          }
+        }}
+      />
     </AppLayout>
   );
 };

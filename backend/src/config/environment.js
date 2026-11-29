@@ -1,4 +1,16 @@
-require('dotenv').config();
+const path = require('path');
+const fs = require('fs');
+const dotenv = require('dotenv');
+
+[
+  path.resolve(process.cwd(), '.env'),
+  path.resolve(__dirname, '../../.env'),
+  path.resolve(__dirname, '../../../.env')
+].forEach((envPath) => {
+  if (fs.existsSync(envPath)) {
+    dotenv.config({ path: envPath });
+  }
+});
 
 const NODE_ENV = process.env.NODE_ENV || 'development';
 const FRONTEND_URL = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
@@ -38,9 +50,6 @@ const validateEnvironment = () => {
       throw new Error(`Production environment validation failed: Missing [${missing.join(', ')}]`);
     }
 
-    if (process.env.JWT_SECRET === 'beyond-intelligence-jwt-secret-key-2026') {
-      console.warn('⚠️ WARNING: Using default development JWT_SECRET in production. Set a unique secret in Render.');
-    }
   }
 };
 
@@ -51,14 +60,19 @@ module.exports = {
   PORT: parseInt(process.env.PORT || '5000', 10),
   MONGODB_URI: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/beyond_rag_saas',
   
-  JWT_SECRET: process.env.JWT_SECRET || 'beyond-intelligence-jwt-secret-key-2026',
+  JWT_SECRET: process.env.JWT_SECRET || '',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
-  RESET_TOKEN_SECRET: process.env.RESET_TOKEN_SECRET || 'beyond-intelligence-reset-secret-key-2026',
+  RESET_TOKEN_SECRET: process.env.RESET_TOKEN_SECRET || '',
   
   FRONTEND_URL,
   ALLOWED_ORIGINS: allowedOrigins,
   AI_SERVICE_URL,
-  AI_SERVICE_SECRET: process.env.AI_SERVICE_SECRET || 'beyond-intelligence-ai-secret-key-2026',
+  AI_SERVICE_SECRET: process.env.AI_SERVICE_SECRET || '',
+  REDIS_URL: process.env.REDIS_URL || '',
+  CONVERSATION_INACTIVITY_HOURS: Math.max(
+    1,
+    parseInt(process.env.CONVERSATION_INACTIVITY_HOURS || '24', 10)
+  ),
   
   // Standard SMTP Configuration
   SMTP_HOST: process.env.SMTP_HOST || '',
@@ -75,9 +89,6 @@ module.exports = {
   MAILJET_SECRET_KEY: process.env.MAILJET_SECRET_KEY || process.env.MAILJET_API_SECRET || '',
   MAILJET_SENDER_EMAIL: process.env.MAILJET_SENDER_EMAIL || 'noreply@beyondintelligence.ai',
   MAILJET_SENDER_NAME: process.env.MAILJET_SENDER_NAME || 'Beyond Intelligence',
-  MAILJET_TEMPLATE_ID_VERIFICATION: process.env.MAILJET_TEMPLATE_ID_VERIFICATION || '',
-  MAILJET_TEMPLATE_ID_PASSWORD_RESET: process.env.MAILJET_TEMPLATE_ID_PASSWORD_RESET || '',
-  MAILJET_TEMPLATE_ID_WELCOME: process.env.MAILJET_TEMPLATE_ID_WELCOME || '',
   
   OTP_EXPIRY_MINUTES: parseInt(process.env.OTP_EXPIRY_MINUTES || '5', 10),
   OTP_RESEND_COOLDOWN_SECONDS: parseInt(process.env.OTP_RESEND_COOLDOWN_SECONDS || '60', 10),

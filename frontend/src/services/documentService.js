@@ -8,12 +8,16 @@ export const documentService = {
 
     const res = await api.post('/documents/upload', formData, {
       headers: {
-        'Content-Type': 'multipart/form-data'
+        // Let the browser & Axios set multipart/form-data with the exact boundary automatically
+        'Content-Type': undefined
       },
       timeout: 120000,
       onUploadProgress: (progressEvent) => {
         if (onProgress && progressEvent.total) {
-          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          const percentCompleted = Math.min(
+            100,
+            Math.round((progressEvent.loaded * 100) / progressEvent.total)
+          );
           onProgress(percentCompleted);
         }
       }
@@ -42,5 +46,24 @@ export const documentService = {
   async deleteDocument(id) {
     const res = await api.delete(`/documents/${id}`);
     return res.data;
+  },
+
+  async openDocument(id, filename = 'document.pdf', download = false) {
+    const res = await api.get(`/documents/${id}/download`, {
+      responseType: 'blob'
+    });
+    const blob = new Blob([res.data], { type: 'application/pdf' });
+    const objectUrl = window.URL.createObjectURL(blob);
+    if (download) {
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } else {
+      window.open(objectUrl, '_blank', 'noopener,noreferrer');
+    }
+    window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60000);
   }
 };

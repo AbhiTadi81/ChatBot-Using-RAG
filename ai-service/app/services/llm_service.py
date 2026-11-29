@@ -1,3 +1,4 @@
+import inspect
 from typing import AsyncGenerator
 from app.core.config import settings
 from app.core.logging import logger
@@ -57,12 +58,16 @@ class LLMService:
 
         full_prompt = self._build_prompt(prompt, context)
         try:
-            async for chunk in self._gemini_model.aio.models.generate_content_stream(
+            stream = self._gemini_model.aio.models.generate_content_stream(
                 model=self._model_name,
                 contents=full_prompt
-            ):
-                if chunk.text:
-                    yield chunk.text
+            )
+            if inspect.isawaitable(stream):
+                stream = await stream
+            async for chunk in stream:
+                chunk_text = getattr(chunk, "text", None)
+                if chunk_text:
+                    yield chunk_text
         except Exception as e:
             logger.error(f"Gemini LLM streaming error: {e}")
             raise RuntimeError(f"Real LLM stream failed: {str(e)}")

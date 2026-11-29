@@ -14,6 +14,28 @@ const conversationSchema = new mongoose.Schema(
       trim: true,
       maxLength: 120
     },
+    status: {
+      type: String,
+      enum: ['ACTIVE', 'CLOSING', 'CLEANUP_PENDING', 'CLOSED'],
+      default: 'ACTIVE',
+      index: true
+    },
+    endedAt: {
+      type: Date,
+      default: null
+    },
+    cleanupError: {
+      type: String,
+      default: ''
+    },
+    cleanupAttempts: {
+      type: Number,
+      default: 0
+    },
+    cleanupRequestedAt: {
+      type: Date,
+      default: null
+    },
     documentIds: [
       {
         type: mongoose.Schema.Types.ObjectId,
@@ -52,5 +74,6 @@ conversationSchema.virtual('associatedDocumentIds').get(function () {
 // Indexes for fast chronological conversation listing
 conversationSchema.index({ userId: 1, lastMessageAt: -1 });
 conversationSchema.index({ userId: 1, updatedAt: -1 });
+conversationSchema.index({ userId: 1, status: 1, lastMessageAt: -1 });
 
 module.exports = mongoose.model('Conversation', conversationSchema);

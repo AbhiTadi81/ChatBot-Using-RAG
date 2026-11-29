@@ -21,10 +21,13 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor to handle unauthenticated sessions
+// Response interceptor to handle unauthenticated sessions and network errors cleanly
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    if (!error.response && (error.code === 'ERR_NETWORK' || error.message === 'Network Error')) {
+      error.message = `Unable to reach the backend server (${API_BASE_URL}). Ensure the Node.js backend service is running.`;
+    }
     if (error.response && error.response.status === 401) {
       // Clear token if expired or invalid
       if (localStorage.getItem('beyond_token')) {

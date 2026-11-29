@@ -66,25 +66,6 @@ const downloadPDFStream = (gridFsFileId) => {
 };
 
 /**
- * Reads a complete PDF from GridFS into a Buffer.
- * @param {string|mongoose.Types.ObjectId} gridFsFileId
- * @returns {Promise<Buffer>}
- */
-const downloadPDFBuffer = (gridFsFileId) => {
-  return new Promise((resolve, reject) => {
-    try {
-      const stream = downloadPDFStream(gridFsFileId);
-      const chunks = [];
-      stream.on('data', (chunk) => chunks.push(chunk));
-      stream.on('error', (err) => reject(err));
-      stream.on('end', () => resolve(Buffer.concat(chunks)));
-    } catch (err) {
-      reject(err);
-    }
-  });
-};
-
-/**
  * Deletes a PDF file from GridFS.
  * @param {string|mongoose.Types.ObjectId} gridFsFileId
  * @returns {Promise<void>}
@@ -107,32 +88,8 @@ const deletePDF = async (gridFsFileId) => {
   }
 };
 
-/**
- * Checks whether a file exists in GridFS.
- * @param {string|mongoose.Types.ObjectId} gridFsFileId
- * @returns {Promise<boolean>}
- */
-const fileExistsInGridFS = async (gridFsFileId) => {
-  try {
-    if (!gridFsFileId) return false;
-    const bucket = getGridFSBucket();
-    const fileId =
-      typeof gridFsFileId === 'string'
-        ? new mongoose.Types.ObjectId(gridFsFileId)
-        : gridFsFileId;
-
-    const files = await bucket.find({ _id: fileId }).limit(1).toArray();
-    return files.length > 0;
-  } catch (err) {
-    return false;
-  }
-};
-
 module.exports = {
-  getGridFSBucket,
   uploadPDF,
   downloadPDFStream,
-  downloadPDFBuffer,
-  deletePDF,
-  fileExistsInGridFS
+  deletePDF
 };

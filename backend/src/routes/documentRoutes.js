@@ -11,7 +11,9 @@ const upload = multer({
     fileSize: 25 * 1024 * 1024 // 25 MB max
   },
   fileFilter: (req, file, cb) => {
-    if (file.mimetype === 'application/pdf' || file.originalname.toLowerCase().endsWith('.pdf')) {
+    const allowedMimes = ['application/pdf', 'application/x-pdf', 'application/octet-stream'];
+    const isPdfName = file.originalname && file.originalname.toLowerCase().endsWith('.pdf');
+    if (allowedMimes.includes(file.mimetype) || isPdfName) {
       cb(null, true);
     } else {
       cb(new Error('Only PDF documents are supported'), false);

@@ -33,6 +33,10 @@ router.get('/conversations/:id/messages', (req, res, next) => {
   chatController.getConversationMessages(req, res, next);
 });
 
+router.post('/conversations/:id/end', (req, res, next) => {
+  chatController.endConversation(req, res, next);
+});
+
 router.patch('/conversations/:id', (req, res, next) => {
   chatController.updateConversation(req, res, next);
 });

@@ -1,0 +1,156 @@
+# ==============================================================================
+# KNOWORA - RENDER INFRASTRUCTURE AS CODE BLUEPRINT (render.yaml)
+# ==============================================================================
+# Use this Blueprint to deploy the API, AI service, and MongoDB-backed Python job worker
+# on Render, with internal service discovery and shared secret wiring.
+# ==============================================================================
+
+services:
+  # ----------------------------------------------------------------------------
+  # 1. Python FastAPI AI RAG Microservice
+  # ----------------------------------------------------------------------------
+  - type: web
+    name: knowora-ai-service
+    runtime: python
+    rootDir: ai-service
+    # Note: In-process BAAI/bge-m3 + SPLADE++ + BGE-reranker requires >= 4GB RAM (pro),
+    # or use standard (2GB RAM) with RERANKER_PROVIDER=pinecone.
+    plan: pro
+    region: oregon
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PINECONE_API_KEY
+        sync: false
+      - key: PINECONE_INDEX_NAME
+        value: knowora-hybrid-dense
+      - key: PINECONE_SPARSE_INDEX_NAME
+        value: knowora-hybrid-sparse
+      - key: PINECONE_DENSE_DIMENSION
+        value: 1024
+      - key: PINECONE_METRIC
+        value: cosine
+      - key: PINECONE_REGION
+        value: us-east-1
+      - key: DENSE_EMBEDDING_MODEL
+        value: BAAI/bge-m3
+      - key: SPARSE_EMBEDDING_MODEL
+        value: prithivida/Splade_PP_en_v1
+      - key: RERANKER_MODEL
+        value: BAAI/bge-reranker-v2-m3
+      - key: RERANKER_PROVIDER
+        value: local
+      - key: RETRIEVAL_MODE
+        value: hybrid
+      - key: RAG_DENSE_TOP_K
+        value: 30
+      - key: RAG_SPARSE_TOP_K
+        value: 30
+      - key: RAG_RRF_K
+        value: 60
+      - key: RAG_RERANK_CANDIDATES
+        value: 25
+      - key: RAG_RERANK_TOP_K
+        value: 8
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: LLM_MODEL
+        value: models/gemini-2.5-flash
+      - key: AI_SERVICE_SECRET
+        generateValue: true
+
+  # ----------------------------------------------------------------------------
+  # 2. Node.js / Express API Gateway & Authentication
+  # ----------------------------------------------------------------------------
+  - type: web
+    name: knowora-backend
+    runtime: node
+    rootDir: backend
+    plan: free
+    region: oregon
+    buildCommand: npm install --production
+    startCommand: node server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: RESET_TOKEN_SECRET
+        generateValue: true
+      - key: FRONTEND_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: AI_SERVICE_URL
+        fromService:
+          type: web
+          name: knowora-ai-service
+          property: url
+      - key: AI_SERVICE_SECRET
+        fromService:
+          type: web
+          name: knowora-ai-service
+          envVarKey: AI_SERVICE_SECRET
+      - key: MAILJET_API_KEY
+        sync: false
+      - key: MAILJET_API_SECRET
+        sync: false
+      - key: MAILJET_SENDER_EMAIL
+        sync: false
+      - key: MAILJET_SENDER_NAME
+        value: Knowora Intelligence
+
+  - type: worker
+    name: knowora-ai-worker
+    runtime: python
+    rootDir: ai-service
+    # Worker runs BGE-M3 + SPLADE++ ingestion without loading cross-encoder reranker
+    plan: standard
+    region: oregon
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: python -m app.workers.job_worker
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: AI_SERVICE_SECRET
+        fromService:
+          type: web
+          name: knowora-ai-service
+          envVarKey: AI_SERVICE_SECRET
+      - key: BACKEND_INTERNAL_URL
+        value: http://knowora-backend:5000
+      - key: PINECONE_API_KEY
+        sync: false
+      - key: PINECONE_INDEX_NAME
+        value: knowora-hybrid-dense
+      - key: PINECONE_SPARSE_INDEX_NAME
+        value: knowora-hybrid-sparse
+      - key: PINECONE_DENSE_DIMENSION
+        value: 1024
+      - key: PINECONE_REGION
+        value: us-east-1
+      - key: DENSE_EMBEDDING_MODEL
+        value: BAAI/bge-m3
+      - key: SPARSE_EMBEDDING_MODEL
+        value: prithivida/Splade_PP_en_v1
+      - key: CHUNK_SIZE_TOKENS
+        value: 600
+      - key: CHUNK_OVERLAP_TOKENS
+        value: 100
+      - key: INGESTION_VERSION
+        value: 2
+      - key: GOOGLE_API_KEY
+        sync: false

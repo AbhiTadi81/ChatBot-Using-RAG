@@ -13,6 +13,8 @@ const chatRoutes = require('./routes/chatRoutes');
 const conversationRoutes = require('./routes/conversationRoutes');
 const documentRoutes = require('./routes/documentRoutes');
 const userRoutes = require('./routes/userRoutes');
+const internalRoutes = require('./routes/internalRoutes');
+const cacheService = require('./services/cacheService');
 
 const app = express();
 
@@ -69,22 +71,24 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // Health Check Endpoints (Available at both /health and /api/health for Render/monitoring)
 const healthHandler = (req, res) => {
   const isDbConnected = mongoose.connection.readyState === 1;
-  const isHealthy = isDbConnected;
 
   const payload = {
-    status: isHealthy ? 'healthy' : 'degraded',
+    status: isDbConnected ? 'healthy' : 'degraded',
     service: 'knowora-backend-gateway',
     environment: env.NODE_ENV,
     database: isDbConnected ? 'connected' : 'disconnected',
+    cache: cacheService.isReady() ? 'connected' : 'bypassed',
     uptime: Math.floor(process.uptime()),
     timestamp: new Date().toISOString()
   };
 
-  return res.status(isHealthy ? 200 : 503).json(payload);
+  return res.status(isDbConnected ? 200 : 503).json(payload);
 };
 
 app.get('/health', healthHandler);
 app.get('/api/health', healthHandler);
+
+app.use('/internal', internalRoutes);
 
 // Apply rate limiting to API routes
 app.use('/api', generalLimiter);

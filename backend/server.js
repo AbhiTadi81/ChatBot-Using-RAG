@@ -1,21 +1,27 @@
 const app = require('./src/app');
 const connectDB = require('./src/config/database');
 const env = require('./src/config/environment');
+const cacheService = require('./src/services/cacheService');
+const conversationCleanupScheduler = require('./src/services/conversationCleanupScheduler');
 
 const startServer = async () => {
   // Connect to MongoDB
   await connectDB();
 
-  const server = app.listen(env.PORT, '0.0.0.0', () => {
+  const server = app.listen(env.PORT, () => {
     console.log('==================================================');
-    console.log(`🚀 Knowora Gateway running on port ${env.PORT} (0.0.0.0)`);
+    console.log(`🚀 Knowora Gateway running on port ${env.PORT}`);
     console.log(`🌐 Environment: ${env.NODE_ENV}`);
     console.log(`🤖 AI Microservice URL: ${env.AI_SERVICE_URL}`);
     console.log('==================================================');
   });
 
+  conversationCleanupScheduler.start();
+  cacheService.connect();
+
   const shutdown = () => {
     console.log('Shutting down server gracefully...');
+    conversationCleanupScheduler.stop();
     server.close(async () => {
       console.log('HTTP server closed.');
       try {
@@ -25,6 +31,12 @@ const startServer = async () => {
       } catch (err) {
         console.error('Error closing MongoDB connection:', err.message);
       }
+      try {
+        await cacheService.close();
+        console.log('Redis cache connection closed.');
+      } catch (err) {
+        console.error('Error closing Redis cache connection:', err.message);
+      }
       process.exit(0);
     });
   };
@@ -33,5 +45,8 @@ const startServer = async () => {
   process.on('SIGINT', shutdown);
 };
 
-startServer();
+startServer().catch((error) => {
+  console.error('[Startup] Backend could not start:', error.message);
+  process.exit(1);
+});
 

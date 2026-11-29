@@ -13,10 +13,3 @@ def clean_text(text: str) -> str:
     cleaned = _multiple_newlines.sub("\n\n", cleaned)
     return cleaned.strip()
 
-def correct_sentence(text: str) -> str:
-    try:
-        from textblob import TextBlob
-        return str(TextBlob(text).correct())
-    except Exception:
-        return text
-

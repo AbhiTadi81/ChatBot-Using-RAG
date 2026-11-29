@@ -10,11 +10,16 @@ import {
   RefreshCw
 } from 'lucide-react';
 import DocumentUploadModal from '../components/upload/DocumentUploadModal';
+import ConfirmModal from '../components/common/ConfirmModal';
 
 const DocumentsPage = () => {
   const { documents, removeDocument, reprocessDocument } = useChat();
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [docToDelete, setDocToDelete] = useState(null);
+  const [deletingDoc, setDeletingDoc] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   const filteredDocs = documents.filter((d) =>
     (d.originalName || d.filename).toLowerCase().includes(searchQuery.toLowerCase())
@@ -38,6 +43,11 @@ const DocumentsPage = () => {
       }
     >
       <div className="max-w-7xl mx-auto space-y-8">
+        {actionError && (
+          <div className="px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium" role="alert">
+            {actionError}
+          </div>
+        )}
         {/* KPI Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
           <div className="bg-white rounded-2xl p-6 border border-brand-iceBorder shadow-subtle hover:shadow-card transition-all duration-200">
@@ -51,7 +61,7 @@ const DocumentsPage = () => {
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Indexed Chunks</span>
             <div className="flex items-baseline gap-2 mt-2">
               <p className="text-3xl font-extrabold text-brand-blue tracking-tight">{totalChunks}</p>
-              <span className="text-[11px] font-semibold text-brand-blue bg-blue-50 px-2 py-0.5 rounded-full border border-brand-blue/20">3072-dim</span>
+              <span className="text-[11px] font-semibold text-brand-blue bg-blue-50 px-2 py-0.5 rounded-full border border-brand-blue/20">1024-dim</span>
             </div>
           </div>
           <div className="bg-white rounded-2xl p-6 border border-brand-iceBorder shadow-subtle hover:shadow-card transition-all duration-200">
@@ -149,10 +159,11 @@ const DocumentsPage = () => {
                         {['FAILED', 'PROCESSING'].includes(doc.ingestionStatus) && (
                           <button
                             onClick={async () => {
+                              setActionError('');
                               try {
                                 await reprocessDocument(doc._id);
                               } catch (error) {
-                                window.alert(error.response?.data?.message || 'Could not retry document processing.');
+                                setActionError(error.response?.data?.message || 'Could not retry document processing.');
                               }
                             }}
                             className="p-1.5 rounded-lg text-slate-400 hover:text-brand-blue hover:bg-blue-50 transition-colors"
@@ -163,9 +174,8 @@ const DocumentsPage = () => {
                         )}
                         <button
                           onClick={() => {
-                            if (window.confirm(`Delete ${doc.originalName || doc.filename}?`)) {
-                              removeDocument(doc._id);
-                            }
+                            setDeleteError('');
+                            setDocToDelete(doc);
                           }}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                           title="Delete document"
@@ -185,6 +195,36 @@ const DocumentsPage = () => {
       <DocumentUploadModal
         isOpen={uploadModalOpen}
         onClose={() => setUploadModalOpen(false)}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(docToDelete)}
+        title="Delete PDF?"
+        message={`Remove "${docToDelete?.originalName || docToDelete?.filename}" and delete its indexed vectors?`}
+        keepLabel="Keep"
+        confirmLabel="Delete"
+        confirmingLabel="Deleting..."
+        loading={deletingDoc}
+        error={deleteError}
+        onCancel={() => {
+          if (!deletingDoc) {
+            setDocToDelete(null);
+            setDeleteError('');
+          }
+        }}
+        onConfirm={async () => {
+          if (!docToDelete) return;
+          setDeletingDoc(true);
+          setDeleteError('');
+          try {
+            await removeDocument(docToDelete._id);
+            setDocToDelete(null);
+          } catch (err) {
+            setDeleteError(err.response?.data?.message || err.message || 'Could not delete document.');
+          } finally {
+            setDeletingDoc(false);
+          }
+        }}
       />
     </AppLayout>
   );

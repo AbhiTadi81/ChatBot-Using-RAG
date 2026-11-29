@@ -1,5 +1,6 @@
 import React from 'react';
-import { BookOpen, FileText, X } from 'lucide-react';
+import { BookOpen, FileText, Download, X } from 'lucide-react';
+import { documentService } from '../../services/documentService';
 
 const CitationDrawer = ({ isOpen, onClose, citations = [] }) => {
   if (!isOpen) return null;
@@ -43,22 +44,55 @@ const CitationDrawer = ({ isOpen, onClose, citations = [] }) => {
                 key={idx}
                 className="p-4 rounded-2xl bg-slate-50/70 border border-brand-iceBorder space-y-2.5 hover:border-brand-blue/40 hover:bg-white transition-all shadow-subtle"
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-                    <FileText className="w-4 h-4 text-rose-500" />
-                    <span className="truncate max-w-[170px]">{cite.source}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5 min-w-0">
+                    <FileText className="w-4 h-4 text-rose-500 flex-shrink-0" />
+                    <span className="truncate max-w-[165px]">{cite.source || cite.filename}</span>
                   </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-brand-blue border border-brand-blue/20 font-mono">
-                    Page {cite.page}
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-brand-blue border border-brand-blue/20 font-mono">
+                      Page {cite.page || cite.pageNumber || 1}
+                    </span>
+                    {cite.documentId && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          documentService.openDocument(
+                            cite.documentId,
+                            cite.filename || cite.source || 'document.pdf',
+                            false
+                          )
+                        }
+                        className="p-1 rounded-md text-slate-400 hover:text-brand-blue hover:bg-blue-50 transition-colors"
+                        title="Open original PDF"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
+                {cite.sectionHeading && (
+                  <div className="text-[10px] font-semibold text-indigo-700 bg-indigo-50/70 border border-indigo-100 px-2 py-0.5 rounded-md truncate">
+                    Section: {cite.sectionHeading}
+                  </div>
+                )}
+
                 {cite.score !== undefined && (
-                  <div className="text-[11px] text-slate-500 flex items-center justify-between font-medium">
-                    <span>Relevance Match:</span>
-                    <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
-                      {(cite.score * 100).toFixed(1)}% match
-                    </span>
+                  <div className="text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-1.5 font-medium">
+                    <span>Relevance:</span>
+                    <div className="flex items-center gap-1.5">
+                      {Array.isArray(cite.retrievalSources) && cite.retrievalSources.length > 0 && (
+                        <span className="text-[9px] uppercase font-bold text-slate-600 bg-slate-100 px-1.5 py-0.5 rounded">
+                          {cite.retrievalSources.join(' + ')}
+                        </span>
+                      )}
+                      <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
+                        {cite.rerankScore !== undefined && cite.rerankScore !== null
+                          ? `Rerank ${(Number(cite.rerankScore) * 100).toFixed(1)}%`
+                          : `${(Number(cite.score) * 100).toFixed(1)}% match`}
+                      </span>
+                    </div>
                   </div>
                 )}
 

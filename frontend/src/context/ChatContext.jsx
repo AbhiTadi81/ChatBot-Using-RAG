@@ -3,6 +3,15 @@ import { chatService } from '../services/chatService';
 import { documentService } from '../services/documentService';
 import { useAuth } from './AuthContext';
 
+const NON_TERMINAL_INGESTION_STATUSES = [
+  'UPLOADED',
+  'PROCESSING',
+  'EXTRACTING',
+  'CHUNKING',
+  'EMBEDDING',
+  'INDEXING'
+];
+
 const ChatContext = createContext(null);
 
 export const ChatProvider = ({ children }) => {
@@ -18,6 +27,25 @@ export const ChatProvider = ({ children }) => {
   const [streamingAnswer, setStreamingAnswer] = useState('');
   const [streamingCitations, setStreamingCitations] = useState([]);
   const abortControllerRef = useRef(null);
+  const inFlightUploadsRef = useRef(new Set());
+  const selectionSeqRef = useRef(0);
+  const cleanupTimersRef = useRef(new Map());
+
+  const clearCleanupTimer = (id) => {
+    const timer = cleanupTimersRef.current.get(id);
+    if (timer) {
+      window.clearTimeout(timer);
+      cleanupTimersRef.current.delete(id);
+    }
+  };
+
+  useEffect(() => {
+    const timers = cleanupTimersRef.current;
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      timers.clear();
+    };
+  }, []);
 
   // Load initial conversations & documents when authenticated
   useEffect(() => {
@@ -31,6 +59,61 @@ export const ChatProvider = ({ children }) => {
       setDocuments([]);
     }
   }, [isAuthenticated]);
+
+  // Poll per-document status every 2.5s while any conversation document is non-terminal;
+  // automatically stops when all documents reach COMPLETED or FAILED.
+  useEffect(() => {
+    if (!isAuthenticated || !currentConversation?._id) return undefined;
+    const convDocs = documents.filter((d) => d.conversationId === currentConversation._id);
+    const pendingDocs = convDocs.filter((d) => NON_TERMINAL_INGESTION_STATUSES.includes(d.ingestionStatus));
+    if (pendingDocs.length === 0) return undefined;
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const updates = await Promise.all(
+          pendingDocs.map(async (doc) => {
+            try {
+              const res = await documentService.getDocumentStatus(doc._id);
+              return res?.success && res?.data ? res.data : null;
+            } catch {
+              return null;
+            }
+          })
+        );
+        if (cancelled) return;
+        const byId = new Map(
+          updates
+            .filter(Boolean)
+            .map((u) => [String(u.documentId), u])
+        );
+        if (byId.size > 0) {
+          setDocuments((prev) =>
+            prev.map((d) => {
+              const u = byId.get(String(d._id));
+              if (!u) return d;
+              return {
+                ...d,
+                ingestionStatus: u.ingestionStatus || u.status || d.ingestionStatus,
+                ingestionError: u.ingestionError || '',
+                totalPages: u.totalPages ?? d.totalPages,
+                pageCount: u.totalPages ?? d.pageCount,
+                totalChunks: u.totalChunks ?? d.totalChunks,
+                chunksCount: u.totalChunks ?? d.chunksCount
+              };
+            })
+          );
+        }
+      } catch (e) {
+        console.error('Failed to poll document statuses:', e);
+      }
+    }, 2500);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isAuthenticated, currentConversation?._id, documents]);
 
   const loadConversations = async () => {
     try {
@@ -61,13 +144,16 @@ export const ChatProvider = ({ children }) => {
       startNewChat();
       return;
     }
+    const seq = ++selectionSeqRef.current;
     setLoadingHistory(true);
     try {
       const res = await chatService.getConversationById(conversationId);
+      if (seq !== selectionSeqRef.current) return;
       if (res.success && res.data) {
         setCurrentConversation(res.data.conversation);
         setMessages(res.data.messages || []);
         const conversationDocuments = await loadDocuments(conversationId);
+        if (seq !== selectionSeqRef.current) return;
         setSelectedDocumentIds(
           conversationDocuments
             .filter((document) => document.ingestionStatus === 'COMPLETED')
@@ -77,29 +163,70 @@ export const ChatProvider = ({ children }) => {
     } catch (e) {
       console.error('Failed to select conversation:', e);
     } finally {
-      setLoadingHistory(false);
+      if (seq === selectionSeqRef.current) {
+        setLoadingHistory(false);
+      }
     }
   };
 
-  const startNewChat = () => {
+  const startNewChat = async (createImmediately = false) => {
+    const seq = ++selectionSeqRef.current;
+    stopGeneration();
+    setLoadingHistory(false);
     setCurrentConversation(null);
     setMessages([]);
     setDocuments([]);
     setSelectedDocumentIds([]);
     setStreamingAnswer('');
     setStreamingCitations([]);
+
+    if (createImmediately && isAuthenticated) {
+      try {
+        const created = await chatService.createConversation();
+        if (created.success && created.data) {
+          setConversations((prev) => [created.data, ...prev]);
+          if (seq === selectionSeqRef.current) {
+            setCurrentConversation(created.data);
+          }
+        }
+      } catch (e) {
+        console.error('Failed to initialize new conversation:', e);
+      }
+    }
+  };
+
+  const syncConversationTitle = (id, title, attachedDocId = null) => {
+    setConversations((prev) =>
+      prev.map((c) =>
+        c._id === id
+          ? {
+              ...c,
+              ...(title ? { title } : {}),
+              ...(attachedDocId
+                ? { documentIds: Array.from(new Set([...(c.documentIds || []), attachedDocId])) }
+                : {})
+            }
+          : c
+      )
+    );
+    setCurrentConversation((prev) =>
+      prev && prev._id === id
+        ? {
+            ...prev,
+            ...(title ? { title } : {}),
+            ...(attachedDocId
+              ? { documentIds: Array.from(new Set([...(prev.documentIds || []), attachedDocId])) }
+              : {})
+          }
+        : prev
+    );
   };
 
   const renameConversation = async (id, newTitle) => {
     try {
       const res = await chatService.updateConversation(id, { title: newTitle });
       if (res.success) {
-        setConversations((prev) =>
-          prev.map((c) => (c._id === id ? { ...c, title: newTitle } : c))
-        );
-        if (currentConversation?._id === id) {
-          setCurrentConversation((prev) => ({ ...prev, title: newTitle }));
-        }
+        syncConversationTitle(id, res.data?.title || newTitle);
       }
     } catch (e) {
       console.error('Failed to rename conversation:', e);
@@ -107,10 +234,18 @@ export const ChatProvider = ({ children }) => {
   };
 
   const deleteConversation = async (id) => {
+    clearCleanupTimer(id);
     try {
       const res = await chatService.deleteConversation(id);
       if (res.success) {
         setConversations((prev) => prev.filter((c) => c._id !== id));
+        const removedDocIds = new Set(
+          documents.filter((d) => d.conversationId === id).map((d) => d._id)
+        );
+        if (removedDocIds.size > 0) {
+          setDocuments((prev) => prev.filter((d) => d.conversationId !== id));
+          setSelectedDocumentIds((prev) => prev.filter((docId) => !removedDocIds.has(docId)));
+        }
         if (currentConversation?._id === id) {
           startNewChat();
         }
@@ -132,20 +267,34 @@ export const ChatProvider = ({ children }) => {
       setConversations((prev) => [conversation, ...prev]);
     }
     if (conversation.status && conversation.status !== 'ACTIVE') {
-      throw new Error('Start a new chat before uploading documents.');
+      throw new Error('Cannot upload files to an ended conversation. Start a new chat before uploading.');
     }
 
-    const res = await documentService.uploadDocument(file, conversation._id, onProgress);
-    if (res.success && res.data) {
-      setDocuments((prev) => [res.data, ...prev]);
-      // Auto-select uploaded document
-      setSelectedDocumentIds((prev) => Array.from(new Set([...prev, res.data._id])));
+    const dedupeKey = `${conversation._id}:${file.name}:${file.size}`;
+    if (inFlightUploadsRef.current.has(dedupeKey)) {
+      throw new Error(`'${file.name}' is already uploading.`);
     }
-    return res;
+    inFlightUploadsRef.current.add(dedupeKey);
+
+    try {
+      const res = await documentService.uploadDocument(file, conversation._id, onProgress);
+      if (res.success && res.data) {
+        setDocuments((prev) => [res.data, ...prev.filter((d) => d._id !== res.data._id)]);
+        // Auto-select uploaded document
+        setSelectedDocumentIds((prev) => Array.from(new Set([...prev, res.data._id])));
+        syncConversationTitle(conversation._id, res.conversationTitle, res.data._id);
+        loadConversations();
+      }
+      return res;
+    } finally {
+      inFlightUploadsRef.current.delete(dedupeKey);
+    }
   };
 
   const endConversation = async (id = currentConversation?._id) => {
     if (!id) return;
+    stopGeneration();
+    clearCleanupTimer(id);
     const res = await chatService.endConversation(id);
     if (res.success) {
       setConversations((prev) =>
@@ -153,43 +302,57 @@ export const ChatProvider = ({ children }) => {
           conversation._id === id ? { ...conversation, status: 'CLOSING' } : conversation
         )
       );
-      if (currentConversation?._id === id) {
-        setCurrentConversation((previous) => ({ ...previous, status: 'CLOSING' }));
-      }
+      setCurrentConversation((previous) =>
+        previous && previous._id === id ? { ...previous, status: 'CLOSING' } : previous
+      );
       const refreshStatus = async (remainingAttempts) => {
         try {
           const latest = await chatService.getConversationById(id);
           const updated = latest.data?.conversation;
-          if (!latest.success || !updated) return;
+          if (!latest.success || !updated) {
+            clearCleanupTimer(id);
+            return;
+          }
           setConversations((previous) =>
             previous.map((conversation) => conversation._id === id ? updated : conversation)
           );
-          if (currentConversation?._id === id) setCurrentConversation(updated);
+          setCurrentConversation((previous) =>
+            previous && previous._id === id ? updated : previous
+          );
           if (
             remainingAttempts > 0 &&
             ['CLOSING', 'CLEANUP_PENDING'].includes(updated.status)
           ) {
-            window.setTimeout(() => refreshStatus(remainingAttempts - 1), 2000);
+            const nextTimer = window.setTimeout(() => refreshStatus(remainingAttempts - 1), 2000);
+            cleanupTimersRef.current.set(id, nextTimer);
+          } else {
+            clearCleanupTimer(id);
           }
         } catch (error) {
+          clearCleanupTimer(id);
           console.error('Failed to refresh conversation cleanup status:', error);
         }
       };
-      window.setTimeout(() => refreshStatus(15), 1000);
+      const initialTimer = window.setTimeout(() => refreshStatus(15), 1000);
+      cleanupTimersRef.current.set(id, initialTimer);
     }
     return res;
   };
 
   const removeDocument = async (id) => {
-    try {
-      const res = await documentService.deleteDocument(id);
-      if (res.success) {
-        setDocuments((prev) => prev.filter((d) => d._id !== id));
-        setSelectedDocumentIds((prev) => prev.filter((docId) => docId !== id));
-      }
-    } catch (e) {
-      console.error('Failed to delete document:', e);
+    const res = await documentService.deleteDocument(id);
+    if (res.success) {
+      setDocuments((prev) => prev.filter((d) => d._id !== id));
+      setSelectedDocumentIds((prev) => prev.filter((docId) => docId !== id));
+      setConversations((prev) =>
+        prev.map((c) => ({
+          ...c,
+          documentIds: (c.documentIds || []).filter((doc) => (doc._id || doc) !== id)
+        }))
+      );
+      loadConversations();
     }
+    return res;
   };
 
   const reprocessDocument = async (id) => {
@@ -254,6 +417,9 @@ export const ChatProvider = ({ children }) => {
       signal: controller.signal,
       onInit: (initData) => {
         if (initData.conversationId === targetConversationId) {
+          if (initData.title) {
+            syncConversationTitle(targetConversationId, initData.title);
+          }
           loadConversations();
         }
       },

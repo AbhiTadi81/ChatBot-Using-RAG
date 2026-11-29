@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Document = require('../models/Document');
 const Conversation = require('../models/Conversation');
@@ -6,6 +7,10 @@ const jobQueue = require('../services/jobQueue');
 const cacheService = require('../services/cacheService');
 const aiServiceClient = require('../services/aiServiceClient');
 const { sendSuccess, sendError } = require('../utils/responseUtils');
+const {
+  isDefaultConversationTitle,
+  buildConversationTitle
+} = require('../utils/conversationTitle');
 
 /**
  * Validates PDF header magic bytes (PDF specification starts with '%PDF-' -> 0x25, 0x50, 0x44, 0x46, 0x2D)
@@ -24,41 +29,70 @@ const isValidPDFMagicBytes = (buffer) => {
 class DocumentController {
   /**
    * POST /api/documents/upload
-   * Uploads PDF binary to GridFS, saves metadata, and executes vector indexing.
+   * Stage 1 only: validates PDF, stores binary in GridFS, saves Document metadata,
+   * enqueues background RAG ingestion job, and responds immediately.
    */
   async uploadDocument(req, res, next) {
+    const requestId = req.headers['x-request-id'] || crypto.randomUUID();
+    const startedAt = Date.now();
+    let gridFsFileId = null;
+    let docCreated = false;
+    let docId = null;
+
     try {
+      console.log(`[UPLOAD] Request received (requestId=${requestId})`);
+
+      if (mongoose.connection.readyState !== 1) {
+        return sendError(res, 503, 'Database unavailable; please try again shortly.');
+      }
+
+      if (!req.user?._id) {
+        return sendError(res, 401, 'Authentication required.');
+      }
+      console.log(`[UPLOAD] Authentication verified (requestId=${requestId}, userId=${req.user._id})`);
+
       if (!req.file) {
         return sendError(res, 400, 'Please select a PDF document to upload.');
       }
+      if (!req.file.buffer || req.file.size === 0 || req.file.buffer.length === 0) {
+        return sendError(res, 400, 'Uploaded PDF file is empty.');
+      }
+
       const { conversationId } = req.body;
       if (!mongoose.isValidObjectId(conversationId)) {
         return sendError(res, 400, 'A valid conversationId is required.');
       }
+
       const conversation = await Conversation.findOne({
         _id: conversationId,
-        userId: req.user._id,
-        $or: [{ status: 'ACTIVE' }, { status: { $exists: false } }]
+        userId: req.user._id
       });
       if (!conversation) {
-        return sendError(res, 404, 'Active conversation not found.');
+        return sendError(res, 404, 'Conversation not found.');
+      }
+      if (conversation.status && conversation.status !== 'ACTIVE') {
+        return sendError(res, 409, 'Cannot upload files to an ended conversation. Start a new chat to continue.');
       }
 
-      // 1. File Type and Content Verification
-      if (req.file.mimetype !== 'application/pdf') {
+      // 1. File Type and Magic Byte Content Verification
+      const originalFilename = (req.file.originalname || '').trim();
+      const allowedMimes = ['application/pdf', 'application/x-pdf', 'application/octet-stream'];
+      if (!originalFilename.toLowerCase().endsWith('.pdf') || !allowedMimes.includes(req.file.mimetype)) {
         return sendError(res, 400, 'Only PDF documents are supported.');
       }
-
       if (!isValidPDFMagicBytes(req.file.buffer)) {
         return sendError(res, 400, 'Invalid PDF file: Missing %PDF- signature in file header.');
       }
+      console.log(
+        `[UPLOAD] PDF validation completed (requestId=${requestId}, file='${originalFilename}', size=${req.file.size})`
+      );
 
-      const docId = new mongoose.Types.ObjectId();
-      const originalFilename = req.file.originalname.trim();
+      docId = new mongoose.Types.ObjectId();
       const storedFilename = `${docId.toString()}_${originalFilename}`;
 
       // 2. Persist original binary in MongoDB GridFS
-      const gridFsFileId = await gridFsService.uploadPDF(
+      console.log(`[UPLOAD] GridFS upload started (requestId=${requestId}, documentId=${docId})`);
+      gridFsFileId = await gridFsService.uploadPDF(
         req.file.buffer,
         storedFilename,
         {
@@ -66,6 +100,9 @@ class DocumentController {
           originalFilename,
           documentId: docId.toString()
         }
+      );
+      console.log(
+        `[UPLOAD] GridFS upload completed (requestId=${requestId}, documentId=${docId}, gridFsFileId=${gridFsFileId})`
       );
 
       // 3. Create initial Document metadata record in MongoDB
@@ -75,40 +112,96 @@ class DocumentController {
         conversationId: conversation._id,
         originalFilename,
         storedFilename,
-        mimeType: req.file.mimetype || 'application/pdf',
+        mimeType: 'application/pdf',
         fileSize: req.file.size,
         gridFsFileId,
         uploadDate: new Date(),
-        ingestionStatus: 'PROCESSING',
+        ingestionStatus: 'UPLOADED',
         vectorNamespace: `conversation_${conversation._id.toString().toLowerCase()}`,
-        embeddingModel: 'gemini-embedding-001 / 3072-dim',
+        embeddingModel: 'BAAI/bge-m3 / 1024-dim',
+        denseEmbeddingModel: 'BAAI/bge-m3',
+        sparseEmbeddingModel: 'prithivida/Splade_PP_en_v1',
+        denseDimension: 1024,
+        vectorIndexName: process.env.PINECONE_INDEX_NAME || 'knowora-hybrid-dense',
+        sparseIndexName: process.env.PINECONE_SPARSE_INDEX_NAME || 'knowora-hybrid-sparse',
+        ingestionVersion: 2,
         totalPages: 0,
         totalChunks: 0,
         vectorIds: []
       });
+      docCreated = true;
+      console.log(`[UPLOAD] Document record created (requestId=${requestId}, documentId=${docId})`);
 
       conversation.documentIds.addToSet(doc._id);
+      if (isDefaultConversationTitle(conversation.title)) {
+        const nextTitle = buildConversationTitle(originalFilename, { stripPdfExt: true });
+        if (!isDefaultConversationTitle(nextTitle)) {
+          conversation.title = nextTitle;
+        }
+      }
       conversation.lastMessageAt = new Date();
       await conversation.save();
 
+      // 4. Create ingestion background job (preserving uploaded file on failure for safe retry)
+      let job;
       try {
-        await jobQueue.enqueueIngestion({
+        job = await jobQueue.enqueueIngestion({
           documentId: doc._id.toString(),
           conversationId: conversation._id.toString(),
           userId: req.user._id.toString(),
           filename: originalFilename
         });
         await cacheService.invalidateUser(req.user._id);
+        console.log(
+          `[UPLOAD] Background job created (requestId=${requestId}, documentId=${docId}, jobId=${job._id})`
+        );
       } catch (queueError) {
         doc.ingestionStatus = 'FAILED';
-        doc.ingestionError = 'Ingestion could not be queued in MongoDB. Please retry.';
+        doc.ingestionError = 'Ingestion could not be queued in MongoDB. Use Retry to process this uploaded PDF.';
         await doc.save();
         await cacheService.invalidateUser(req.user._id);
-        throw queueError;
+        console.error(
+          `[UPLOAD] service=backend-gateway operation=enqueueIngestion documentId=${docId} requestId=${requestId} durationMs=${Date.now() - startedAt} error=${queueError.message}`
+        );
+        return res.status(503).json({
+          success: false,
+          message: 'PDF stored cleanly, but background indexing queue is temporarily unavailable. Please retry processing.',
+          data: doc,
+          document: {
+            id: doc._id.toString(),
+            filename: originalFilename,
+            status: 'FAILED'
+          }
+        });
       }
-      return sendSuccess(res, 202, 'Document uploaded; ingestion is queued.', doc);
+
+      console.log(
+        `[UPLOAD] Response sent successfully (requestId=${requestId}, documentId=${docId}, jobId=${job._id}, durationMs=${Date.now() - startedAt})`
+      );
+
+      return res.status(202).json({
+        success: true,
+        message: 'PDF uploaded successfully',
+        data: doc,
+        document: {
+          id: doc._id.toString(),
+          filename: originalFilename,
+          status: doc.ingestionStatus
+        },
+        conversationTitle: conversation.title,
+        jobId: job._id.toString()
+      });
     } catch (error) {
-      console.error('[Document Upload Error]', error.message);
+      if (gridFsFileId && !docCreated) {
+        try {
+          await gridFsService.deletePDF(gridFsFileId);
+        } catch (cleanupErr) {
+          console.error(`[UPLOAD] GridFS rollback error (requestId=${requestId}):`, cleanupErr.message);
+        }
+      }
+      console.error(
+        `[UPLOAD] service=backend-gateway operation=uploadDocument documentId=${docId || 'none'} requestId=${requestId} durationMs=${Date.now() - startedAt} error=${error.message}`
+      );
       next(error);
     }
   }
@@ -181,10 +274,18 @@ class DocumentController {
 
       return sendSuccess(res, 200, 'Document status retrieved', {
         documentId: document._id,
+        filename: document.originalFilename,
+        status: document.ingestionStatus,
         ingestionStatus: document.ingestionStatus,
         ingestionError: document.ingestionError || null,
         totalPages: document.totalPages,
         totalChunks: document.totalChunks,
+        denseEmbeddingModel: document.denseEmbeddingModel || 'BAAI/bge-m3',
+        sparseEmbeddingModel: document.sparseEmbeddingModel || 'prithivida/Splade_PP_en_v1',
+        denseDimension: document.denseDimension || 1024,
+        vectorIndexName: document.vectorIndexName || '',
+        sparseIndexName: document.sparseIndexName || '',
+        ingestionVersion: document.ingestionVersion || 2,
         processingStartedAt: document.processingStartedAt,
         processingCompletedAt: document.processingCompletedAt
       });
@@ -301,7 +402,7 @@ class DocumentController {
       if (!document) {
         return sendError(res, 404, 'Document not found');
       }
-      if (document.ingestionStatus === 'PROCESSING') {
+      if (['UPLOADED', 'PROCESSING', 'EXTRACTING', 'CHUNKING', 'EMBEDDING', 'INDEXING'].includes(document.ingestionStatus)) {
         return sendError(res, 409, 'Wait for document processing to finish before deleting it.');
       }
 

@@ -8,7 +8,7 @@ router = APIRouter(prefix="/documents", tags=["documents"])
 async def upload_document(
     file: UploadFile = File(...),
     document_id: Optional[str] = Form(None),
-    namespace: Optional[str] = Form(None),
+    conversation_id: str = Form(...),
     user_id: Optional[str] = Form(None)
 ):
     if not file.filename.lower().endswith(".pdf"):
@@ -18,9 +18,9 @@ async def upload_document(
     try:
         result = document_service.process_document(
             document_id=doc_id,
+            conversation_id=conversation_id,
             filename=file.filename,
             file_path=file_path,
-            namespace=namespace,
             user_id=user_id
         )
     except Exception as err:
@@ -37,21 +37,26 @@ async def upload_document(
             "chunks_count": result["chunks_count"],
             "indexed_count": result["indexed_count"],
             "vector_ids": result["vector_ids"],
-            "namespace": namespace
+            "dimension": result.get("dimension"),
+            "dense_model": result.get("dense_model"),
+            "sparse_model": result.get("sparse_model"),
+            "vector_index": result.get("vector_index"),
+            "sparse_index": result.get("sparse_index"),
+            "ingestion_version": result.get("ingestion_version"),
+            "conversation_id": conversation_id
         }
     }
 
 @router.delete("/{document_id}")
 async def delete_document_endpoint(
     document_id: str,
-    namespace: Optional[str] = None
+    conversation_id: str
 ):
-    removed = document_service.delete_document(document_id, namespace=namespace)
+    document_service.delete_document(document_id, conversation_id=conversation_id)
     return {
         "success": True,
-        "message": f"Successfully deleted document '{document_id}' and {removed} chunk vectors",
+        "message": f"Successfully deleted document '{document_id}' and its vectors",
         "data": {
-            "document_id": document_id,
-            "removed_chunks": removed
+            "document_id": document_id
         }
     }

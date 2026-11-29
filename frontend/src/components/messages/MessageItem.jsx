@@ -10,6 +10,19 @@ import {
   FileText
 } from 'lucide-react';
 
+const getCitationPercent = (cite) => {
+  const raw = Number(
+    cite?.rerankScore ??
+      cite?.rerank_score ??
+      cite?.score ??
+      cite?.denseScore ??
+      cite?.dense_score ??
+      0
+  );
+  if (!Number.isFinite(raw) || raw <= 0) return 0;
+  return Math.max(0, Math.min(100, raw <= 1 ? raw * 100 : raw));
+};
+
 const MessageItem = ({
   message,
   isStreaming = false,
@@ -26,7 +39,11 @@ const MessageItem = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const hasSources = message.sources && message.sources.length > 0;
+  const sources = Array.isArray(message.sources) ? message.sources : [];
+  const hasSources = sources.length > 0;
+  const topMatchPercent = hasSources
+    ? Math.max(...sources.map((cite) => getCitationPercent(cite)))
+    : 0;
 
   if (isUser) {
     return (
@@ -92,22 +109,32 @@ const MessageItem = ({
                 Verified Provenance
               </span>
               <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
-                99.8% Match
+                {topMatchPercent > 0 ? `${topMatchPercent.toFixed(1)}% Match` : `${sources.length} Sources`}
               </span>
             </div>
 
             <div className="flex flex-wrap gap-2 text-[11px]">
-              {message.sources.map((cite, idx) => (
-                <button
-                  key={idx}
-                  onClick={() => onOpenCitations && onOpenCitations(message.sources)}
-                  className="inline-flex items-center gap-1.5 bg-slate-50/70 hover:bg-white px-3 py-1.5 rounded-xl border border-brand-iceBorder text-slate-700 font-medium shadow-2xs hover:border-brand-blue/40 cursor-pointer transition-all duration-150"
-                >
-                  <FileText className="w-3.5 h-3.5 text-rose-500" />
-                  <span className="truncate max-w-[170px] font-semibold">{cite.source}</span>
-                  <span className="bg-white border border-brand-iceBorder text-slate-500 font-mono text-[10px] px-1.5 py-0.2 rounded-md">p.{cite.page}</span>
-                </button>
-              ))}
+              {sources.map((cite, idx) => {
+                const citePct = getCitationPercent(cite);
+                return (
+                  <button
+                    key={idx}
+                    onClick={() => onOpenCitations && onOpenCitations(sources)}
+                    className="inline-flex items-center gap-1.5 bg-slate-50/70 hover:bg-white px-3 py-1.5 rounded-xl border border-brand-iceBorder text-slate-700 font-medium shadow-2xs hover:border-brand-blue/40 cursor-pointer transition-all duration-150"
+                  >
+                    <FileText className="w-3.5 h-3.5 text-rose-500" />
+                    <span className="truncate max-w-[170px] font-semibold">{cite.source || cite.filename}</span>
+                    <span className="bg-white border border-brand-iceBorder text-slate-500 font-mono text-[10px] px-1.5 py-0.2 rounded-md">
+                      p.{cite.page || cite.pageNumber || cite.page_number || 1}
+                    </span>
+                    {citePct > 0 && (
+                      <span className="text-[10px] font-semibold text-emerald-700">
+                        {citePct.toFixed(0)}%
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

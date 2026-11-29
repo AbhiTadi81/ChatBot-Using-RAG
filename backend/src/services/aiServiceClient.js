@@ -1,5 +1,4 @@
 const axios = require('axios');
-const FormData = require('form-data');
 const env = require('../config/environment');
 
 class AIServiceClient {
@@ -36,63 +35,26 @@ class AIServiceClient {
     throw lastError;
   }
 
-  async checkHealth() {
-    try {
-      const response = await axios.get(`${this.baseURL}/health`, { timeout: 5000 });
-      return response.data;
-    } catch (err) {
-      return { status: 'unreachable', error: err.message };
-    }
-  }
-
-  async uploadDocument(fileBuffer, filename, mimeType, documentId = null, namespace = null, userId = null) {
-    const makeRequest = async () => {
-      const form = new FormData();
-      form.append('file', fileBuffer, {
-        filename,
-        contentType: mimeType
-      });
-      if (documentId) {
-        form.append('document_id', documentId);
-      }
-      if (namespace) {
-        form.append('namespace', namespace);
-      }
-      if (userId) {
-        form.append('user_id', userId);
-      }
-
-      const response = await axios.post(`${this.baseURL}/api/v1/documents/upload`, form, {
-        headers: {
-          ...form.getHeaders(),
-          'x-service-secret': this.secret
-        },
-        maxBodyLength: 50 * 1024 * 1024,
-        timeout: 90000 // 90s timeout for large multi-page PDF processing on Render
-      });
-
-      return response.data;
+  async chat({ query, conversationId, documentIds = [], topK = 8, retrievalMode = null }) {
+    const payload = {
+      query,
+      conversation_id: conversationId,
+      document_ids: documentIds,
+      top_k: topK
     };
-
-    return this.withRetry(makeRequest, 2, 2000);
-  }
-
-  async chat({ query, documentIds = [], namespace = null, topK = 5 }) {
+    if (retrievalMode) {
+      payload.retrieval_mode = retrievalMode;
+    }
     const makeRequest = async () => {
       const response = await axios.post(
         `${this.baseURL}/api/v1/chat`,
-        {
-          query,
-          document_ids: documentIds,
-          namespace,
-          top_k: topK
-        },
+        payload,
         {
           headers: {
             'Content-Type': 'application/json',
             'x-service-secret': this.secret
           },
-          timeout: 45000
+          timeout: 60000
         }
       );
       return response.data;
@@ -101,40 +63,40 @@ class AIServiceClient {
     return this.withRetry(makeRequest, 1, 1000);
   }
 
-  async streamChat({ query, documentIds = [], namespace = null, topK = 5 }) {
+  async streamChat({ query, conversationId, documentIds = [], topK = 8, retrievalMode = null }) {
+    const payload = {
+      query,
+      conversation_id: conversationId,
+      document_ids: documentIds,
+      top_k: topK
+    };
+    if (retrievalMode) {
+      payload.retrieval_mode = retrievalMode;
+    }
     const response = await axios.post(
       `${this.baseURL}/api/v1/chat/stream`,
-      {
-        query,
-        document_ids: documentIds,
-        namespace,
-        top_k: topK
-      },
+      payload,
       {
         headers: {
           'Content-Type': 'application/json',
           'x-service-secret': this.secret
         },
         responseType: 'stream',
-        timeout: 60000
+        timeout: 90000
       }
     );
     return response.data; // Node.js Readable Stream
   }
 
-  async deleteDocument(documentId, namespace = null) {
-    try {
-      const response = await axios.delete(`${this.baseURL}/api/v1/documents/${documentId}`, {
-        params: { namespace },
-        headers: {
-          'x-service-secret': this.secret
-        },
-        timeout: 10000
-      });
-      return response.data;
-    } catch (err) {
-      return { success: false, error: err.message };
-    }
+  async deleteDocument(documentId, conversationId) {
+    const response = await axios.delete(`${this.baseURL}/api/v1/documents/${documentId}`, {
+      params: { conversation_id: conversationId },
+      headers: {
+        'x-service-secret': this.secret
+      },
+      timeout: 10000
+    });
+    return response.data;
   }
 }
 
