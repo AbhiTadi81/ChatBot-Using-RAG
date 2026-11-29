@@ -212,12 +212,29 @@ class DocumentController {
    */
   async getDocuments(req, res, next) {
     try {
-      const filter = { userId: req.user._id };
+      const filter = {
+        userId: req.user._id,
+        ingestionStatus: { $ne: 'DEINDEXED' }
+      };
       if (req.query.conversationId) {
         if (!mongoose.isValidObjectId(req.query.conversationId)) {
           return sendError(res, 400, 'Invalid conversationId.');
         }
+        const activeConv = await Conversation.exists({
+          _id: req.query.conversationId,
+          userId: req.user._id,
+          $or: [{ status: 'ACTIVE' }, { status: { $exists: false } }]
+        });
+        if (!activeConv) {
+          return sendSuccess(res, 200, 'Documents retrieved successfully', []);
+        }
         filter.conversationId = req.query.conversationId;
+      } else {
+        const activeConvs = await Conversation.find({
+          userId: req.user._id,
+          $or: [{ status: 'ACTIVE' }, { status: { $exists: false } }]
+        }).select('_id');
+        filter.conversationId = { $in: activeConvs.map((c) => c._id) };
       }
       const cacheKey = cacheService.userKey(
         req.user._id,

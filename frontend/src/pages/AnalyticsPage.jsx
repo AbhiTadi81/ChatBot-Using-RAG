@@ -1,168 +1,183 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import AppLayout from '../layouts/AppLayout';
 import { useChat } from '../hooks/useChat';
 import {
   Cpu,
-  Clock,
+  MessageSquare,
   ShieldCheck,
   FileText,
   Zap
 } from 'lucide-react';
 
 const AnalyticsPage = () => {
-  const { documents } = useChat();
+  const { documents, conversations, loadDocuments } = useChat();
 
-  const totalChunks = documents.reduce((sum, d) => sum + (d.chunksCount || 0), 0);
+  useEffect(() => {
+    loadDocuments();
+  }, []);
+
+  const activeDocuments = documents.filter((d) => d.ingestionStatus !== 'DEINDEXED');
+  const totalChunks = activeDocuments.reduce((sum, d) => sum + (d.totalChunks ?? d.chunksCount ?? 0), 0);
+  const completedDocs = activeDocuments.filter((d) => d.ingestionStatus === 'COMPLETED').length;
+  const activeConversationsCount = conversations.filter((c) => !c.status || c.status === 'ACTIVE').length;
 
   return (
     <AppLayout
       title="RAG Intelligence Analytics"
-      subtitle="Operational performance, latency benchmarks, and retrieval fidelity metrics"
+      subtitle="Workspace corpus counts, hybrid pipeline stages, and grounding safeguards"
     >
-      <div className="max-w-7xl mx-auto space-y-8">
-        {/* Top 4 KPI Metrics matching Stitch landing page badges */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="bg-white rounded-3xl p-6 border border-brand-iceBorder shadow-soft-card">
+      <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
+        {/* Top 4 KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+          <div className="kw-card p-5 sm:p-6">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Citation Accuracy</span>
-              <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Retrieval Pipeline</span>
+              <div className="w-10 h-10 rounded-control bg-emerald-50 text-emerald-600 flex items-center justify-center">
                 <ShieldCheck className="w-5 h-5" />
               </div>
             </div>
-            <p className="font-display text-4xl font-bold text-slate-900">99.4%</p>
-            <p className="text-xs text-emerald-600 font-bold mt-1">Zero-shot factual grounding</p>
+            <p className="font-display text-3xl font-bold text-slate-900">Hybrid RRF</p>
+            <p className="text-xs text-emerald-700 font-semibold mt-1">BGE-M3 + SPLADE++ + Reranker</p>
           </div>
 
-          <div className="bg-white rounded-3xl p-6 border border-brand-iceBorder shadow-soft-card">
+          <div className="kw-card p-5 sm:p-6">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Vector Retrieval</span>
-              <div className="w-10 h-10 rounded-2xl bg-blue-50 text-brand-blue flex items-center justify-center">
-                <Clock className="w-5 h-5" />
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Active Conversations</span>
+              <div className="w-10 h-10 rounded-control bg-brand-blueTint text-brand-blue flex items-center justify-center">
+                <MessageSquare className="w-5 h-5" />
               </div>
             </div>
-            <p className="font-display text-4xl font-bold text-brand-blue">&lt;240ms</p>
-            <p className="text-xs text-slate-500 font-medium mt-1">Pinecone Serverless Latency</p>
+            <p className="font-display text-3xl font-bold text-brand-blue">{activeConversationsCount}</p>
+            <p className="text-xs text-slate-500 font-medium mt-1">Isolated Pinecone namespaces</p>
           </div>
 
-          <div className="bg-white rounded-3xl p-6 border border-brand-iceBorder shadow-soft-card">
+          <div className="kw-card p-5 sm:p-6">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Pages Per Corpus</span>
-              <div className="w-10 h-10 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Workspace PDFs</span>
+              <div className="w-10 h-10 rounded-control bg-purple-50 text-purple-600 flex items-center justify-center">
                 <FileText className="w-5 h-5" />
               </div>
             </div>
-            <p className="font-display text-4xl font-bold text-slate-900">100k+</p>
-            <p className="text-xs text-slate-500 font-medium mt-1">High-throughput ingestion</p>
+            <p className="font-display text-3xl font-bold text-slate-900">{activeDocuments.length}</p>
+            <p className="text-xs text-slate-500 font-medium mt-1">{completedDocs} indexed &amp; ready</p>
           </div>
 
-          <div className="bg-white rounded-3xl p-6 border border-brand-iceBorder shadow-soft-card">
+          <div className="kw-card p-5 sm:p-6">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Indexed Vectors</span>
-              <div className="w-10 h-10 rounded-2xl bg-brand-lime text-slate-900 flex items-center justify-center">
+              <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Indexed Vectors</span>
+              <div className="w-10 h-10 rounded-control bg-brand-lime text-slate-900 flex items-center justify-center">
                 <Cpu className="w-5 h-5" />
               </div>
             </div>
-            <p className="font-display text-4xl font-bold text-slate-900">{totalChunks}</p>
-            <p className="text-xs text-slate-500 font-medium mt-1">1024-dim dense embeddings</p>
+            <p className="font-display text-3xl font-bold text-slate-900">{totalChunks}</p>
+            <p className="text-xs text-slate-500 font-medium mt-1">1024-dim dense + SPLADE sparse</p>
           </div>
         </div>
 
         {/* Detailed Breakdown Cards */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Pipeline Throughput */}
-          <div className="bg-white rounded-[32px] p-8 border border-brand-iceBorder shadow-soft-card">
-            <div className="flex items-center justify-between mb-6 pb-4 border-b border-brand-iceBorder">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
+          {/* Pipeline Architecture Stages */}
+          <div className="kw-card p-5 sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-6 pb-4 border-b border-surface-divider">
               <div>
-                <h3 className="font-display text-xl font-bold text-slate-900">Pipeline Execution Stages</h3>
-                <p className="text-xs text-slate-500">Latency distribution per stage in current deployment</p>
+                <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
+                  Hybrid Retrieval Stages
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Multi-stage candidate retrieval and cross-encoder fusion workflow
+                </p>
               </div>
-              <span className="text-xs font-bold text-brand-blue bg-blue-50 px-3 py-1 rounded-full border border-brand-iceBorder">
-                Average ~410ms
+              <span className="text-[11px] font-bold text-brand-blue bg-brand-blueTint px-3 py-1 rounded-full border border-brand-blue/15">
+                4-Stage Pipeline
               </span>
             </div>
 
             <div className="space-y-4">
               <div>
                 <div className="flex justify-between text-xs font-bold text-slate-800 mb-1.5">
-                  <span>1. Query Vectorization (Gemini Embeddings)</span>
-                  <span>~65ms</span>
+                  <span>1. Dense Retrieval (BAAI/bge-m3, 1024-dim)</span>
+                  <span className="text-brand-blue">Stage 1</span>
                 </div>
                 <div className="w-full h-2.5 bg-brand-ice rounded-full overflow-hidden">
-                  <div className="h-full bg-brand-blue rounded-full" style={{ width: '18%' }} />
+                  <div className="h-full bg-brand-blue rounded-full" style={{ width: '35%' }} />
                 </div>
               </div>
 
               <div>
                 <div className="flex justify-between text-xs font-bold text-slate-800 mb-1.5">
-                  <span>2. Pinecone Vector Cosine Search (Top-5)</span>
-                  <span>~120ms</span>
+                  <span>2. Sparse Retrieval (SPLADE++ Lexical Expansion)</span>
+                  <span className="text-brand-blue">Stage 2</span>
                 </div>
                 <div className="w-full h-2.5 bg-brand-ice rounded-full overflow-hidden">
-                  <div className="h-full bg-brand-blueLight rounded-full" style={{ width: '32%' }} />
+                  <div className="h-full bg-brand-blueLight rounded-full" style={{ width: '60%' }} />
                 </div>
               </div>
 
               <div>
                 <div className="flex justify-between text-xs font-bold text-slate-800 mb-1.5">
-                  <span>3. Context Assembly & Grounding Boundaries</span>
-                  <span>~25ms</span>
+                  <span>3. Reciprocal Rank Fusion &amp; Pinecone Reranking</span>
+                  <span className="text-emerald-700">Stage 3</span>
                 </div>
                 <div className="w-full h-2.5 bg-brand-ice rounded-full overflow-hidden">
-                  <div className="h-full bg-emerald-500 rounded-full" style={{ width: '10%' }} />
+                  <div className="h-full bg-emerald-500 rounded-full" style={{ width: '82%' }} />
                 </div>
               </div>
 
               <div>
                 <div className="flex justify-between text-xs font-bold text-slate-800 mb-1.5">
-                  <span>4. First SSE Token Time to Glass (TTFT)</span>
-                  <span>~190ms</span>
+                  <span>4. Grounded Gemini SSE Streaming</span>
+                  <span className="text-amber-700">Stage 4</span>
                 </div>
                 <div className="w-full h-2.5 bg-brand-ice rounded-full overflow-hidden">
-                  <div className="h-full bg-brand-lime rounded-full" style={{ width: '40%' }} />
+                  <div className="h-full bg-amber-500 rounded-full" style={{ width: '100%' }} />
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Model Safety & Provenance */}
-          <div className="bg-white rounded-[32px] p-8 border border-brand-iceBorder shadow-soft-card flex flex-col justify-between">
+          {/* Provenance & Trust */}
+          <div className="kw-card p-5 sm:p-7 flex flex-col justify-between">
             <div>
-              <div className="flex items-center justify-between mb-6 pb-4 border-b border-brand-iceBorder">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-6 pb-4 border-b border-surface-divider">
                 <div>
-                  <h3 className="font-display text-xl font-bold text-slate-900">Provenance & Trust Engine</h3>
-                  <p className="text-xs text-slate-500">Hallucination suppression and attribution checks</p>
+                  <h2 className="font-display text-lg sm:text-xl font-bold text-slate-900">
+                    Provenance &amp; Isolation Engine
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Per-conversation vector isolation and citation enforcement
+                  </p>
                 </div>
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-full uppercase">
+                <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full uppercase">
                   Active
                 </span>
               </div>
 
-              <div className="space-y-4 text-xs text-slate-600 leading-relaxed">
-                <div className="p-4 rounded-2xl bg-brand-ice/40 border border-brand-iceBorder">
+              <div className="space-y-3.5 text-xs text-slate-600 leading-relaxed">
+                <div className="p-4 rounded-card bg-surface-subtle border border-brand-iceBorder">
                   <div className="font-bold text-slate-900 text-sm mb-1 flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                    <span>Cryptographic Chunk Verification</span>
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                    <span>Conversation-Scoped Namespaces</span>
                   </div>
                   <p>
-                    Every retrieved paragraph is validated against its source PDF page offset and hash signature before inclusion into the prompt context.
+                    Each conversation indexes chunks into its own isolated Pinecone namespace and removes vectors automatically when the chat is closed.
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-brand-ice/40 border border-brand-iceBorder">
+                <div className="p-4 rounded-card bg-surface-subtle border border-brand-iceBorder">
                   <div className="font-bold text-slate-900 text-sm mb-1 flex items-center gap-2">
-                    <Zap className="w-4 h-4 text-brand-blue" />
-                    <span>Server-Sent Events Relay</span>
+                    <Zap className="w-4 h-4 text-brand-blue flex-shrink-0" />
+                    <span>Server-Sent Events Streaming</span>
                   </div>
                   <p>
-                    Node.js Express forwards streaming tokens from FastAPI directly without intermediate buffering, minimizing memory footprint and delivery latency.
+                    Express relays live token frames and normalized page citations directly from the FastAPI microservice to the browser without buffering.
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="mt-6 pt-4 border-t border-brand-iceBorder flex items-center justify-between text-xs text-slate-500 font-medium">
-              <span>Audited against enterprise standards</span>
-              <span className="text-brand-blue font-bold">100% Attribution</span>
+            <div className="mt-6 pt-4 border-t border-surface-divider flex items-center justify-between text-xs text-slate-500 font-medium">
+              <span>MongoDB queue &amp; GridFS storage</span>
+              <span className="text-brand-blue font-bold">Page-Level Citations</span>
             </div>
           </div>
         </div>

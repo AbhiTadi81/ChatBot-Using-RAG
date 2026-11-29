@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import AuthLayout from '../layouts/AuthLayout';
 import OTPInput from '../components/auth/OTPInput';
+import Button from '../components/common/Button';
 import { useAuth } from '../hooks/useAuth';
 import { authService } from '../services/authService';
 import confetti from 'canvas-confetti';
@@ -103,35 +104,35 @@ const VerifyOTPPage = () => {
       subtitle={`Enter the 4-digit code sent to ${email}`}
     >
       {success ? (
-        <div className="text-center py-8 space-y-4">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-sm">
-            <CheckCircle2 className="w-8 h-8 animate-pulse" />
+        <div className="text-center py-6 space-y-4">
+          <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-xs">
+            <CheckCircle2 className="w-8 h-8" />
           </div>
-          <h3 className="font-display text-2xl font-bold text-slate-900">Email Verified!</h3>
-          <p className="text-xs text-slate-600 font-medium">
+          <h2 className="font-display text-2xl font-bold text-slate-900">Email Verified!</h2>
+          <p className="text-xs sm:text-sm text-slate-600 font-medium">
             Welcome to Knowora. Preparing your AI workspace...
           </p>
-          <div className="flex justify-center pt-2">
+          <div className="flex justify-center pt-1">
             <Loader2 className="w-5 h-5 text-brand-blue animate-spin" />
           </div>
         </div>
       ) : (
         <form onSubmit={handleVerify}>
           {error && (
-            <div className="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 font-medium">
+            <div className="mb-4 kw-alert-error" role="alert">
               <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-500" />
               <span>{error}</span>
             </div>
           )}
 
           {infoMessage && !error && (
-            <div className="mb-4 p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs flex items-center gap-2.5 font-medium">
+            <div className="mb-4 kw-alert-info" role="status">
               <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-blue-600" />
               <span>{infoMessage}</span>
             </div>
           )}
 
-          <div className="text-center mb-2">
+          <div className="text-center">
             <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">
               Enter 4-Digit Code
             </span>
@@ -147,34 +148,27 @@ const VerifyOTPPage = () => {
             error={!!error}
           />
 
-          <button
-            type="submit"
-            disabled={loading || fullOtp.length !== 4}
-            className="w-full py-4 rounded-full bg-brand-blue hover:bg-brand-blueDark text-white font-bold text-sm shadow-pill hover:shadow-lg flex items-center justify-center gap-2 transition-all disabled:opacity-50"
-          >
+          <Button type="submit" size="lg" fullWidth loading={loading} disabled={fullOtp.length !== 4}>
             {loading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Verifying Code...</span>
-              </>
+              <span>Verifying Code...</span>
             ) : (
               <>
-                <span>Confirm & Enter Workspace</span>
+                <span>Confirm &amp; Enter Workspace</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
-          </button>
+          </Button>
 
-          <div className="mt-6 pt-4 border-t border-brand-iceBorder flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-2 font-medium">
-            <span>Didn't receive the email?</span>
+          <div className="mt-6 pt-4 border-t border-surface-divider flex flex-col sm:flex-row items-center justify-between text-xs text-slate-600 gap-2 font-medium">
+            <span>Didn&apos;t receive the email?</span>
             <button
               type="button"
               onClick={handleResend}
               disabled={countdown > 0 || resending}
-              className={`font-bold flex items-center gap-1.5 ${
+              className={`font-bold flex items-center gap-1.5 py-1 ${
                 countdown > 0
                   ? 'text-slate-400 cursor-not-allowed'
-                  : 'text-brand-blue hover:underline'
+                  : 'text-brand-blue hover:underline cursor-pointer'
               }`}
             >
               <RotateCcw className={`w-3.5 h-3.5 ${resending ? 'animate-spin' : ''}`} />

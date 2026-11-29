@@ -26,24 +26,24 @@ const suggestionCards = [
 
 const WelcomeScreen = ({ onSelectPrompt, selectedPrompt }) => {
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-4 sm:p-8 text-center max-w-2xl mx-auto my-auto w-full">
-      {/* Centered AI Brand Sparkle Icon */}
-      <div className="w-14 h-14 rounded-2xl bg-[#3730FF] text-white flex items-center justify-center shadow-lg shadow-[#3730FF]/25 mx-auto mb-6 flex-shrink-0">
-        <Sparkles className="w-7 h-7 fill-white/10 stroke-[2.2]" />
+    <div className="flex-1 flex flex-col items-center justify-center p-2 sm:p-6 text-center max-w-2xl mx-auto my-auto w-full">
+      {/* Centered AI Sparkle Icon */}
+      <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-brand-blue text-white flex items-center justify-center shadow-pill mx-auto mb-4 sm:mb-5 flex-shrink-0">
+        <Sparkles className="w-6 h-6 sm:w-7 sm:h-7 stroke-[2.2]" />
       </div>
 
-      {/* Main Serif Headline */}
-      <h2 className="font-display font-serif text-3xl sm:text-4xl lg:text-[42px] font-bold text-[#0F172A] tracking-tight leading-tight mb-3">
+      {/* Main Display Headline */}
+      <h2 className="font-display font-serif text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900 tracking-tight leading-tight mb-2.5">
         Where should we begin?
       </h2>
 
-      {/* Descriptive Subtitle */}
-      <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed mb-8 sm:mb-10 font-normal">
+      {/* Subtitle */}
+      <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed mb-6 sm:mb-8 font-normal">
         Ask questions, explore your connected documents, and uncover insights with verified provenance.
       </p>
 
-      {/* Four 2-Column Suggestion Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full text-left">
+      {/* Suggestion Cards Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-3.5 w-full text-left">
         {suggestionCards.map((card, idx) => {
           const Icon = card.icon;
           const isSelected = selectedPrompt === card.prompt;
@@ -51,31 +51,32 @@ const WelcomeScreen = ({ onSelectPrompt, selectedPrompt }) => {
             <button
               key={idx}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => onSelectPrompt(card.prompt)}
-              className={`p-4 sm:p-4.5 rounded-2xl border transition-all duration-150 text-left group flex items-start gap-3.5 cursor-pointer ${
+              className={`p-3.5 sm:p-4 rounded-card border transition-all duration-150 text-left group flex items-start gap-3 cursor-pointer ${
                 isSelected
-                  ? 'bg-blue-50/60 border-[#3730FF] ring-2 ring-[#3730FF]/20 shadow-xs'
-                  : 'bg-white hover:bg-slate-50/70 border-[#D9EAF7] hover:border-[#3730FF]/40 shadow-xs hover:shadow-sm active:translate-y-0.5'
+                  ? 'bg-blue-50/70 border-brand-blue ring-2 ring-brand-blue/15 shadow-xs'
+                  : 'bg-white hover:bg-surface-subtle border-brand-iceBorder hover:border-brand-blue/40 shadow-subtle hover:shadow-card active:translate-y-0.5'
               }`}
             >
               <div
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center flex-shrink-0 transition-colors ${
+                className={`w-9 h-9 rounded-control border flex items-center justify-center flex-shrink-0 transition-colors ${
                   isSelected
-                    ? 'bg-[#3730FF] border-[#3730FF] text-white'
-                    : 'bg-[#EEF2FF] border-[#3730FF]/15 text-[#3730FF] group-hover:bg-[#E0E7FF]'
+                    ? 'bg-brand-blue border-brand-blue text-white'
+                    : 'bg-brand-blueTint border-brand-blue/15 text-brand-blue group-hover:bg-blue-100/80'
                 }`}
               >
                 <Icon className="w-4 h-4 stroke-[2.2]" />
               </div>
               <div className="flex-1 min-w-0">
-                <h4
+                <h3
                   className={`text-xs sm:text-sm font-bold mb-1 transition-colors ${
-                    isSelected ? 'text-[#3730FF]' : 'text-slate-900 group-hover:text-[#3730FF]'
+                    isSelected ? 'text-brand-blue' : 'text-slate-900 group-hover:text-brand-blue'
                   }`}
                 >
                   {card.title}
-                </h4>
-                <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed font-normal">
+                </h3>
+                <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed font-normal">
                   {card.prompt}
                 </p>
               </div>

@@ -289,6 +289,16 @@ router.patch('/conversations/:conversationId/cleanup', async (req, res, next) =>
     if (!conversation) {
       return res.status(409).json({ success: false, message: 'Conversation is not awaiting cleanup.' });
     }
+
+    // When Pinecone vectors have been purged, zero out chunk counts on all
+    // documents belonging to this conversation so the UI reflects reality.
+    if (status === 'CLOSED') {
+      await Document.updateMany(
+        { conversationId: conversation._id },
+        { $set: { totalChunks: 0, ingestionStatus: 'DEINDEXED' } }
+      );
+    }
+
     await cacheService.invalidateUser(conversation.userId);
     return res.json({ success: true, status: conversation.status });
   } catch (error) {

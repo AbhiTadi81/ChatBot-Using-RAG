@@ -50,7 +50,11 @@ const OTPInput = ({ value = ['', '', '', ''], onChange, disabled = false, error 
   };
 
   return (
-    <div className={`flex items-center justify-center gap-3 sm:gap-4 my-6 ${error ? 'animate-bounce' : ''}`}>
+    <div
+      className="flex items-center justify-center gap-2.5 sm:gap-3.5 my-5 sm:my-6"
+      role="group"
+      aria-label="4-digit verification code"
+    >
       {[0, 1, 2, 3].map((idx) => (
         <input
           key={idx}
@@ -58,18 +62,20 @@ const OTPInput = ({ value = ['', '', '', ''], onChange, disabled = false, error 
           type="text"
           inputMode="numeric"
           pattern="[0-9]*"
+          autoComplete={idx === 0 ? 'one-time-code' : 'off'}
           maxLength={1}
           value={value[idx] || ''}
           onChange={(e) => handleChange(e, idx)}
           onKeyDown={(e) => handleKeyDown(e, idx)}
           onPaste={handlePaste}
           disabled={disabled}
-          className={`w-14 h-16 sm:w-16 sm:h-20 text-center text-2xl sm:text-3xl font-black rounded-2xl border transition-all outline-none ${
+          aria-label={`Digit ${idx + 1}`}
+          className={`w-12 h-14 sm:w-14 sm:h-16 text-center text-xl sm:text-2xl font-black rounded-2xl border transition-all outline-none ${
             error
-              ? 'border-red-400 bg-red-50 text-red-600'
+              ? 'border-rose-400 bg-rose-50 text-rose-600 ring-2 ring-rose-500/15'
               : value[idx]
-              ? 'border-brand-blue bg-white text-brand-blue shadow-sm'
-              : 'border-brand-iceBorder bg-brand-ice/60 text-slate-900 focus:border-brand-blue focus:bg-white focus:ring-2 focus:ring-brand-blue/20'
+              ? 'border-brand-blue bg-white text-brand-blue shadow-2xs ring-2 ring-brand-blue/10'
+              : 'border-brand-iceBorder bg-brand-iceLight text-slate-900 focus:border-brand-blue focus:bg-white focus:ring-2 focus:ring-brand-blue/20'
           }`}
         />
       ))}

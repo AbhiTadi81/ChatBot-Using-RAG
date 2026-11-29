@@ -7,7 +7,8 @@ import {
   RotateCcw,
   ThumbsUp,
   ThumbsDown,
-  FileText
+  FileText,
+  CheckCircle2
 } from 'lucide-react';
 
 const getCitationPercent = (cite) => {
@@ -47,8 +48,8 @@ const MessageItem = ({
 
   if (isUser) {
     return (
-      <div className="flex justify-end my-3.5">
-        <div className="bg-[#3730FF] text-white rounded-2xl rounded-tr-xs px-4 sm:px-5 py-3 max-w-[85%] text-xs sm:text-sm font-medium shadow-xs leading-relaxed">
+      <div className="flex justify-end my-3">
+        <div className="bg-brand-blue text-white rounded-2xl rounded-tr-sm px-4 sm:px-5 py-3 max-w-[90%] sm:max-w-[82%] text-xs sm:text-sm font-medium shadow-xs leading-relaxed break-words">
           {message.content}
         </div>
       </div>
@@ -56,35 +57,74 @@ const MessageItem = ({
   }
 
   return (
-    <div className="flex items-start gap-3.5 my-4.5">
+    <div className="flex items-start gap-2.5 sm:gap-3.5 my-4 min-w-0">
       {/* Assistant Avatar */}
-      <div className="w-8 h-8 rounded-xl bg-[#3730FF] text-white flex items-center justify-center shrink-0 shadow-xs font-bold text-xs mt-0.5">
+      <div
+        className="w-7 h-7 sm:w-8 sm:h-8 rounded-control bg-brand-blue text-white flex items-center justify-center shrink-0 shadow-xs font-bold text-[11px] sm:text-xs mt-0.5"
+        aria-hidden="true"
+      >
         AI
       </div>
 
       {/* Grounded Response Card */}
-      <div className="flex-grow space-y-3 bg-white rounded-2xl rounded-tl-xs p-4 sm:p-5 border border-brand-iceBorder shadow-subtle hover:shadow-card transition-all duration-200">
+      <div className="flex-1 min-w-0 space-y-3 bg-white rounded-card rounded-tl-sm p-3.5 sm:p-5 border border-brand-iceBorder shadow-subtle hover:shadow-card transition-all duration-200">
         {/* Answer Content */}
-        <div className="text-xs sm:text-sm text-slate-800 leading-relaxed font-normal prose prose-slate max-w-none prose-p:my-1.5 prose-pre:my-2 prose-pre:bg-slate-900 prose-pre:text-white prose-pre:rounded-xl">
+        <div className="text-xs sm:text-sm text-slate-800 leading-relaxed font-normal prose prose-slate max-w-none prose-p:my-1.5 prose-pre:my-2 prose-pre:bg-slate-900 prose-pre:text-white prose-pre:rounded-control break-words">
           {isStreaming && !message.content ? (
-            <div className="flex items-center gap-1.5 py-1 px-0.5">
-              <span className="w-2 h-2 rounded-full bg-[#3730FF] animate-pulse"></span>
-              <span className="w-2 h-2 rounded-full bg-[#3730FF] animate-pulse [animation-delay:150ms]"></span>
-              <span className="w-2 h-2 rounded-full bg-[#3730FF] animate-pulse [animation-delay:300ms]"></span>
+            <div className="flex items-center gap-1.5 py-1 px-0.5" aria-label="Generating answer">
+              <span className="w-2 h-2 rounded-full bg-brand-blue animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-brand-blue animate-pulse [animation-delay:150ms]"></span>
+              <span className="w-2 h-2 rounded-full bg-brand-blue animate-pulse [animation-delay:300ms]"></span>
             </div>
           ) : (
             <ReactMarkdown
               remarkPlugins={[remarkGfm]}
               components={{
-                code({ node, inline, className, children, ...props }) {
-                  return inline ? (
-                    <code className="bg-blue-50/80 border border-brand-blue/20 text-brand-blue px-1.5 py-0.5 rounded font-mono text-xs font-semibold" {...props}>
+                pre({ children }) {
+                  return (
+                    <pre className="my-2.5 p-3.5 bg-slate-900 rounded-control overflow-x-auto text-xs font-mono text-slate-100 shadow-inner max-w-full">
+                      {children}
+                    </pre>
+                  );
+                },
+                code({ className, children, ...props }) {
+                  const text = String(children || '');
+                  const isBlock = Boolean(className?.includes('language-')) || text.includes('\n');
+                  if (isBlock) {
+                    return (
+                      <code className={className} {...props}>
+                        {children}
+                      </code>
+                    );
+                  }
+                  return (
+                    <code
+                      className="bg-blue-50/80 border border-brand-blue/20 text-brand-blue px-1.5 py-0.5 rounded font-mono text-[11px] sm:text-xs font-semibold break-words"
+                      {...props}
+                    >
                       {children}
                     </code>
-                  ) : (
-                    <pre className="p-3.5 bg-slate-900 rounded-xl overflow-x-auto text-xs font-mono text-slate-100 shadow-inner">
-                      <code {...props}>{children}</code>
-                    </pre>
+                  );
+                },
+                table({ children }) {
+                  return (
+                    <div className="my-3 overflow-x-auto rounded-control border border-brand-iceBorder bg-white">
+                      <table className="min-w-full text-left text-xs border-collapse">{children}</table>
+                    </div>
+                  );
+                },
+                th({ children }) {
+                  return (
+                    <th className="px-3 py-2 bg-surface-subtle font-bold text-slate-800 border-b border-brand-iceBorder whitespace-nowrap">
+                      {children}
+                    </th>
+                  );
+                },
+                td({ children }) {
+                  return (
+                    <td className="px-3 py-2 text-slate-700 border-b border-surface-divider">
+                      {children}
+                    </td>
                   );
                 }
               }}
@@ -94,21 +134,19 @@ const MessageItem = ({
           )}
 
           {isStreaming && message.content && (
-            <span className="typewriter-cursor"></span>
+            <span className="typewriter-cursor" aria-hidden="true"></span>
           )}
         </div>
 
-        {/* Verified Provenance Citations Footer matching Stitch preview */}
+        {/* Verified Provenance Citations Footer */}
         {hasSources && (
-          <div className="pt-3 border-t border-brand-iceBorder/80 transition-opacity duration-300">
-            <div className="flex items-center justify-between mb-2">
+          <div className="pt-3 border-t border-surface-divider transition-opacity duration-300">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
-                <svg className="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path>
-                </svg>
-                Verified Provenance
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                <span>Verified Provenance</span>
               </span>
-              <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
+              <span className="text-[11px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200/80 px-2.5 py-0.5 rounded-full">
                 {topMatchPercent > 0 ? `${topMatchPercent.toFixed(1)}% Match` : `${sources.length} Sources`}
               </span>
             </div>
@@ -119,16 +157,19 @@ const MessageItem = ({
                 return (
                   <button
                     key={idx}
+                    type="button"
                     onClick={() => onOpenCitations && onOpenCitations(sources)}
-                    className="inline-flex items-center gap-1.5 bg-slate-50/70 hover:bg-white px-3 py-1.5 rounded-xl border border-brand-iceBorder text-slate-700 font-medium shadow-2xs hover:border-brand-blue/40 cursor-pointer transition-all duration-150"
+                    className="inline-flex items-center gap-1.5 bg-surface-subtle hover:bg-white px-2.5 sm:px-3 py-1.5 rounded-control border border-brand-iceBorder text-slate-700 font-medium shadow-2xs hover:border-brand-blue/40 cursor-pointer transition-all duration-150 max-w-full"
                   >
-                    <FileText className="w-3.5 h-3.5 text-rose-500" />
-                    <span className="truncate max-w-[170px] font-semibold">{cite.source || cite.filename}</span>
-                    <span className="bg-white border border-brand-iceBorder text-slate-500 font-mono text-[10px] px-1.5 py-0.2 rounded-md">
+                    <FileText className="w-3.5 h-3.5 text-rose-500 flex-shrink-0" />
+                    <span className="truncate max-w-[140px] sm:max-w-[180px] font-semibold">
+                      {cite.source || cite.filename}
+                    </span>
+                    <span className="bg-white border border-brand-iceBorder text-slate-600 font-mono text-[10px] px-1.5 py-0.5 rounded-md flex-shrink-0">
                       p.{cite.page || cite.pageNumber || cite.page_number || 1}
                     </span>
                     {citePct > 0 && (
-                      <span className="text-[10px] font-semibold text-emerald-700">
+                      <span className="text-[10px] font-bold text-emerald-700 flex-shrink-0">
                         {citePct.toFixed(0)}%
                       </span>
                     )}
@@ -141,10 +182,12 @@ const MessageItem = ({
 
         {/* Action Controls Toolbar */}
         {!isStreaming && (
-          <div className="flex items-center gap-2 pt-2 text-slate-400">
+          <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-surface-divider/60 text-slate-500">
             <button
+              type="button"
               onClick={handleCopy}
-              className="p-1 rounded-lg hover:bg-white hover:text-brand-blue transition-colors"
+              aria-label="Copy answer"
+              className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-brand-iceLight hover:text-brand-blue transition-colors cursor-pointer"
               title="Copy answer"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -152,8 +195,10 @@ const MessageItem = ({
 
             {onRegenerate && (
               <button
+                type="button"
                 onClick={onRegenerate}
-                className="p-1 rounded-lg hover:bg-white hover:text-brand-blue transition-colors"
+                aria-label="Regenerate answer"
+                className="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-brand-iceLight hover:text-brand-blue transition-colors cursor-pointer"
                 title="Regenerate answer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -161,9 +206,12 @@ const MessageItem = ({
             )}
 
             <button
+              type="button"
               onClick={() => setFeedback(feedback === 'like' ? null : 'like')}
-              className={`p-1 rounded-lg hover:bg-white transition-colors ${
-                feedback === 'like' ? 'text-brand-blue bg-white shadow-2xs' : 'hover:text-slate-700'
+              aria-label="Mark answer accurate"
+              aria-pressed={feedback === 'like'}
+              className={`w-8 h-8 rounded-lg flex items-center justify-center hover:bg-brand-iceLight transition-colors cursor-pointer ${
+                feedback === 'like' ? 'text-brand-blue bg-brand-blueTint' : 'hover:text-slate-800'
               }`}
               title="Accurate"
             >
@@ -171,9 +219,12 @@ const MessageItem = ({
             </button>
 
             <button
+              type="button"
               onClick={() => setFeedback(feedback === 'dislike' ? null : 'dislike')}
-              className={`p-1 rounded-lg hover:bg-white transition-colors ${
-                feedback === 'dislike' ? 'text-rose-500 bg-white shadow-2xs' : 'hover:text-slate-700'
+              aria-label="Mark answer inaccurate"
+              aria-pressed={feedback === 'dislike'}
+              className={`w-8 h-8 rounded-lg flex items-center justify-center hover:bg-brand-iceLight transition-colors cursor-pointer ${
+                feedback === 'dislike' ? 'text-rose-600 bg-rose-50' : 'hover:text-slate-800'
               }`}
               title="Not accurate"
             >
@@ -182,8 +233,9 @@ const MessageItem = ({
 
             {hasSources && (
               <button
+                type="button"
                 onClick={() => onOpenCitations && onOpenCitations(message.sources)}
-                className="ml-auto text-[11px] text-brand-blue hover:underline font-bold"
+                className="ml-auto h-8 px-2.5 rounded-lg text-xs text-brand-blue hover:bg-brand-blueTint font-bold transition-colors cursor-pointer"
               >
                 Inspect Citations &rarr;
               </button>

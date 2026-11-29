@@ -200,24 +200,24 @@ export const ChatProvider = ({ children }) => {
       prev.map((c) =>
         c._id === id
           ? {
-              ...c,
-              ...(title ? { title } : {}),
-              ...(attachedDocId
-                ? { documentIds: Array.from(new Set([...(c.documentIds || []), attachedDocId])) }
-                : {})
-            }
+            ...c,
+            ...(title ? { title } : {}),
+            ...(attachedDocId
+              ? { documentIds: Array.from(new Set([...(c.documentIds || []), attachedDocId])) }
+              : {})
+          }
           : c
       )
     );
     setCurrentConversation((prev) =>
       prev && prev._id === id
         ? {
-            ...prev,
-            ...(title ? { title } : {}),
-            ...(attachedDocId
-              ? { documentIds: Array.from(new Set([...(prev.documentIds || []), attachedDocId])) }
-              : {})
-          }
+          ...prev,
+          ...(title ? { title } : {}),
+          ...(attachedDocId
+            ? { documentIds: Array.from(new Set([...(prev.documentIds || []), attachedDocId])) }
+            : {})
+        }
         : prev
     );
   };
@@ -297,6 +297,10 @@ export const ChatProvider = ({ children }) => {
     clearCleanupTimer(id);
     const res = await chatService.endConversation(id);
     if (res.success) {
+      if (currentConversation?._id === id) {
+        setSelectedDocumentIds([]);
+      }
+      setDocuments((prev) => prev.filter((doc) => doc.conversationId !== id));
       setConversations((prev) =>
         prev.map((conversation) =>
           conversation._id === id ? { ...conversation, status: 'CLOSING' } : conversation
@@ -319,6 +323,15 @@ export const ChatProvider = ({ children }) => {
           setCurrentConversation((previous) =>
             previous && previous._id === id ? updated : previous
           );
+          if (updated.status === 'CLOSED') {
+            if (currentConversation?._id === id) {
+              setSelectedDocumentIds([]);
+            }
+            setDocuments((prev) => prev.filter((doc) => doc.conversationId !== id));
+            loadDocuments(currentConversation?._id === id ? id : undefined);
+            clearCleanupTimer(id);
+            return;
+          }
           if (
             remainingAttempts > 0 &&
             ['CLOSING', 'CLEANUP_PENDING'].includes(updated.status)

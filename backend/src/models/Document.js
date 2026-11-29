@@ -52,7 +52,8 @@ const documentSchema = new mongoose.Schema(
         'EMBEDDING',
         'INDEXING',
         'COMPLETED',
-        'FAILED'
+        'FAILED',
+        'DEINDEXED'
       ],
       default: 'UPLOADED',
       index: true

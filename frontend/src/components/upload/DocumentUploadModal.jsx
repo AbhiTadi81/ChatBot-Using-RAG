@@ -1,8 +1,9 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useChat } from '../../hooks/useChat';
 import { documentService } from '../../services/documentService';
 import { formatBytes } from '../../utils/formatters';
 import ConfirmModal from '../common/ConfirmModal';
+import Button from '../common/Button';
 import {
   UploadCloud,
   FileText,
@@ -72,6 +73,17 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
   const conversationDocuments = currentConversation
     ? documents.filter((document) => document.conversationId === currentConversation._id)
     : [];
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !uploading && !docToDelete && onClose) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, uploading, docToDelete, onClose]);
 
   if (!isOpen) return null;
 
@@ -180,40 +192,56 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fadeInUp">
-      <div className="w-full max-w-2xl bg-white border border-brand-iceBorder rounded-[32px] shadow-floating flex flex-col max-h-[90vh] overflow-hidden">
+    <div
+      className="kw-modal-backdrop"
+      onClick={() => {
+        if (!uploading && onClose) onClose();
+      }}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="upload-modal-title"
+    >
+      <div
+        className="kw-modal-shell max-w-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Modal Header */}
-        <div className="p-6 border-b border-brand-iceBorder flex items-center justify-between bg-brand-ice/20">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-brand-blue flex items-center justify-center text-white shadow-md shadow-brand-blue/20">
+        <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-surface-divider flex items-center justify-between gap-3 bg-surface-subtle">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-control bg-brand-blue flex items-center justify-center text-white shadow-button-blue flex-shrink-0">
               <Layers className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="text-lg font-bold text-slate-900">Knowledge Base & Ingestion</h3>
-              <p className="text-xs text-slate-500">
+            <div className="min-w-0">
+              <h3 id="upload-modal-title" className="text-sm sm:text-lg font-bold text-slate-900 leading-snug">
+                Knowledge Base &amp; Ingestion
+              </h3>
+              <p className="hidden sm:block text-xs text-slate-600 truncate">
                 Upload PDFs to chunk, embed, and index into Pinecone for RAG queries
               </p>
             </div>
           </div>
           <button
+            type="button"
+            disabled={uploading}
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors"
+            aria-label="Close modal"
+            className="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-slate-200/70 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer disabled:opacity-40 flex-shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 overflow-y-auto space-y-6 flex-1">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1">
           {error && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 font-medium">
+            <div className="kw-alert-error" role="alert">
               <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-500" />
               <span>{error}</span>
             </div>
           )}
 
           {uploadNotice && !error && (
-            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2.5 font-medium">
+            <div className="kw-alert-success" role="status">
               <Check className="w-4 h-4 flex-shrink-0 text-emerald-600" />
               <span>{uploadNotice}</span>
             </div>
@@ -228,10 +256,19 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
             onDragLeave={() => setDragOver(false)}
             onDrop={handleFileDrop}
             onClick={() => !uploading && fileInputRef.current?.click()}
-            className={`border-2 border-dashed rounded-3xl p-8 text-center cursor-pointer transition-all ${
+            role="button"
+            tabIndex={0}
+            aria-label="Select or drag and drop a PDF file"
+            onKeyDown={(e) => {
+              if ((e.key === 'Enter' || e.key === ' ') && !uploading) {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
+            className={`border-2 border-dashed rounded-card p-5 sm:p-7 text-center cursor-pointer transition-all ${
               dragOver
                 ? 'border-brand-blue bg-blue-50 scale-[1.01]'
-                : 'border-brand-iceBorder bg-brand-ice/40 hover:border-brand-blue hover:bg-white'
+                : 'border-brand-iceBorder bg-brand-iceLight hover:border-brand-blue hover:bg-white'
             } ${uploading ? 'pointer-events-none opacity-80' : ''}`}
           >
             <input
@@ -243,17 +280,17 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
               className="hidden"
             />
 
-            <div className="w-14 h-14 rounded-2xl bg-brand-blue/10 border border-brand-blue/20 flex items-center justify-center mx-auto mb-4 text-brand-blue">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-brand-blueTint border border-brand-blue/15 flex items-center justify-center mx-auto mb-3.5 text-brand-blue">
               {uploading ? (
-                <Loader2 className="w-7 h-7 animate-spin" />
+                <Loader2 className="w-6 h-6 sm:w-7 sm:h-7 animate-spin" />
               ) : (
-                <UploadCloud className="w-7 h-7" />
+                <UploadCloud className="w-6 h-6 sm:w-7 sm:h-7" />
               )}
             </div>
 
             {uploading ? (
-              <div className="space-y-3 max-w-sm mx-auto">
-                <div className="text-sm font-bold text-slate-800">{uploadStage}</div>
+              <div className="space-y-2.5 max-w-sm mx-auto">
+                <div className="text-xs sm:text-sm font-bold text-slate-900">{uploadStage}</div>
                 <div className="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
                   <div
                     className="h-full bg-brand-blue transition-all duration-300"
@@ -264,11 +301,11 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
               </div>
             ) : (
               <div>
-                <p className="text-sm font-bold text-slate-900 mb-1">
+                <p className="text-xs sm:text-sm font-bold text-slate-900 mb-1">
                   Click to select or drag and drop a PDF file
                 </p>
                 <p className="text-xs text-slate-500">
-                  Maximum file size 25 MB &bull; High accuracy semantic parsing
+                  Maximum file size 25 MB &bull; High-accuracy hybrid parsing
                 </p>
               </div>
             )}
@@ -277,16 +314,16 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
           {/* Uploaded Documents List */}
           {conversationDocuments.length > 0 && (
             <div>
-              <div className="flex items-center justify-between mb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
                   Conversation Documents ({conversationDocuments.length})
                 </span>
                 <div className="flex items-center gap-3 text-xs">
-                  <button onClick={selectAll} className="text-[#3730FF] hover:underline font-bold cursor-pointer">
+                  <button type="button" onClick={selectAll} className="text-brand-blue hover:underline font-bold cursor-pointer">
                     Select All
                   </button>
                   <span className="text-slate-300">|</span>
-                  <button onClick={deselectAll} className="text-slate-500 hover:text-slate-800 font-bold cursor-pointer">
+                  <button type="button" onClick={deselectAll} className="text-slate-600 hover:text-slate-900 font-bold cursor-pointer">
                     Deselect All
                   </button>
                 </div>
@@ -301,26 +338,26 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
                     <div
                       key={doc._id}
                       onClick={() => toggleSelectDoc(doc._id)}
-                      className={`p-3.5 rounded-2xl border flex items-center justify-between gap-2 cursor-pointer transition-all ${
+                      className={`p-3 sm:p-3.5 rounded-card border flex items-center justify-between gap-2.5 cursor-pointer transition-all ${
                         isSelected
-                          ? 'bg-blue-50/60 border-[#3730FF]/50 shadow-2xs'
-                          : 'bg-white border-[#D9EAF7] hover:bg-slate-50'
+                          ? 'bg-blue-50/70 border-brand-blue/45 shadow-2xs'
+                          : 'bg-white border-brand-iceBorder hover:bg-surface-subtle'
                       }`}
                     >
-                      <div className="flex items-center gap-3 overflow-hidden min-w-0">
+                      <div className="flex items-center gap-2.5 sm:gap-3 overflow-hidden min-w-0 flex-1">
                         <div
                           className={`w-5 h-5 rounded-md flex items-center justify-center border flex-shrink-0 transition-colors ${
                             isSelected
-                              ? 'bg-[#3730FF] border-[#3730FF] text-white'
+                              ? 'bg-brand-blue border-brand-blue text-white'
                               : 'border-slate-300 bg-white'
                           }`}
                         >
                           {isSelected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                         </div>
                         <FileText className="w-5 h-5 text-rose-500 flex-shrink-0" />
-                        <div className="overflow-hidden min-w-0">
-                          <div className="flex items-center gap-2">
-                            <h5 className="text-xs font-bold text-slate-900 truncate max-w-[220px]">
+                        <div className="overflow-hidden min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                            <h5 className="text-xs font-bold text-slate-900 truncate max-w-[150px] sm:max-w-[230px]">
                               {doc.originalName || doc.filename}
                             </h5>
                             <span
@@ -329,15 +366,13 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
                               {stageInfo.label}
                             </span>
                           </div>
-                          <div className="text-[10px] text-slate-500 flex items-center gap-2 mt-0.5">
-                            <span>{formatBytes(doc.fileSize)}</span>
-                            <span>&bull;</span>
-                            <span>{doc.pageCount || 0} pages</span>
-                            <span>&bull;</span>
-                            <span>{doc.chunksCount || 0} chunks</span>
+                          <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
+                            <span className="whitespace-nowrap">{formatBytes(doc.fileSize)}</span>
+                            <span className="whitespace-nowrap">&bull; {doc.pageCount || 0} pages</span>
+                            <span className="whitespace-nowrap">&bull; {doc.chunksCount || 0} chunks</span>
                           </div>
                           {doc.ingestionStatus === 'FAILED' && doc.ingestionError && (
-                            <p className="text-[10px] text-rose-600 truncate mt-0.5">{doc.ingestionError}</p>
+                            <p className="text-[11px] text-rose-600 truncate mt-0.5">{doc.ingestionError}</p>
                           )}
                         </div>
                       </div>
@@ -349,7 +384,8 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
                             e.stopPropagation();
                             documentService.openDocument(doc._id, doc.originalName || doc.filename, true);
                           }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-brand-blue hover:bg-blue-50 transition-colors"
+                          aria-label="Download original PDF"
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-brand-blue hover:bg-brand-blueTint transition-colors"
                           title="Download original PDF"
                         >
                           <Download className="w-4 h-4" />
@@ -361,7 +397,8 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
                               e.stopPropagation();
                               reprocessDocument(doc._id);
                             }}
-                            className="p-1.5 rounded-lg text-amber-500 hover:bg-amber-50 transition-colors"
+                            aria-label="Retry indexing"
+                            className="w-8 h-8 rounded-lg flex items-center justify-center text-amber-600 hover:bg-amber-50 transition-colors"
                             title="Retry indexing"
                           >
                             <RefreshCw className="w-4 h-4" />
@@ -375,7 +412,8 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
                             setDeleteError('');
                             setDocToDelete(doc);
                           }}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                          aria-label="Delete document"
+                          className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                           title={isInFlight ? 'Wait for indexing to finish' : 'Delete document'}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -390,32 +428,27 @@ const DocumentUploadModal = ({ isOpen, onClose }) => {
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 sm:p-5 border-t border-[#D9EAF7] bg-slate-50/60 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2.5 rounded-xl text-slate-600 hover:text-slate-900 text-xs font-semibold hover:bg-slate-100 transition-colors cursor-pointer"
-          >
+        <div className="px-4 py-3.5 sm:px-6 sm:py-4 border-t border-surface-divider bg-surface-subtle flex items-center justify-end gap-2.5 flex-shrink-0">
+          <Button variant="outline" size="md" disabled={uploading} onClick={onClose}>
             Close
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="primary"
+            size="md"
+            loading={uploading}
+            disabled={currentConversation?.status && currentConversation.status !== 'ACTIVE'}
             onClick={() => {
-              if (uploading) return;
-              fileInputRef.current?.click();
+              if (!uploading) fileInputRef.current?.click();
             }}
-            disabled={uploading || (currentConversation?.status && currentConversation.status !== 'ACTIVE')}
-            className="px-6 py-2.5 rounded-xl bg-[#3730FF] hover:bg-[#2D28E0] text-white text-xs font-bold shadow-xs transition-all active:scale-95 flex items-center gap-2 cursor-pointer disabled:opacity-50"
           >
-            {uploading ? (
-              <>
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>Uploading...</span>
-              </>
-            ) : (
-              <span>{conversationDocuments.length > 0 ? 'Upload Another PDF' : 'Upload PDF'}</span>
-            )}
-          </button>
+            <span>
+              {uploading
+                ? 'Uploading...'
+                : conversationDocuments.length > 0
+                  ? 'Upload Another PDF'
+                  : 'Upload PDF'}
+            </span>
+          </Button>
         </div>
       </div>
 

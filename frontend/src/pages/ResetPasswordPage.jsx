@@ -2,9 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import AuthLayout from '../layouts/AuthLayout';
 import OTPInput from '../components/auth/OTPInput';
+import Button from '../components/common/Button';
 import { authService } from '../services/authService';
 import confetti from 'canvas-confetti';
-import { Lock, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2, RotateCcw, ArrowRight } from 'lucide-react';
+import { Lock, Eye, EyeOff, CheckCircle2, AlertCircle, RotateCcw, ArrowRight } from 'lucide-react';
 
 const ResetPasswordPage = () => {
   const location = useLocation();
@@ -145,26 +146,26 @@ const ResetPasswordPage = () => {
       }
     >
       {error && (
-        <div className="mb-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 font-medium">
+        <div className="mb-4 kw-alert-error" role="alert">
           <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-500" />
           <span>{error}</span>
         </div>
       )}
 
       {infoMessage && !error && step === 1 && (
-        <div className="mb-4 p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 text-xs flex items-center gap-2.5 font-medium">
+        <div className="mb-4 kw-alert-info" role="status">
           <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-blue-600" />
           <span>{infoMessage}</span>
         </div>
       )}
 
       {success ? (
-        <div className="text-center py-8 space-y-4">
-          <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-sm">
-            <CheckCircle2 className="w-8 h-8 animate-pulse" />
+        <div className="text-center py-6 space-y-4">
+          <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-xs">
+            <CheckCircle2 className="w-8 h-8" />
           </div>
-          <h3 className="font-display text-2xl font-bold text-slate-900">Password Updated!</h3>
-          <p className="text-xs text-slate-600 font-medium">
+          <h2 className="font-display text-2xl font-bold text-slate-900">Password Updated!</h2>
+          <p className="text-xs sm:text-sm text-slate-600 font-medium">
             Your password has been successfully reset. Redirecting to login...
           </p>
         </div>
@@ -180,32 +181,25 @@ const ResetPasswordPage = () => {
             error={!!error}
           />
 
-          <button
-            type="submit"
-            disabled={loading || fullOtp.length !== 4}
-            className="w-full py-4 rounded-full bg-brand-blue hover:bg-brand-blueDark text-white font-bold text-sm shadow-pill hover:shadow-lg flex items-center justify-center gap-2 transition-all disabled:opacity-50"
-          >
+          <Button type="submit" size="lg" fullWidth loading={loading} disabled={fullOtp.length !== 4}>
             {loading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Verifying...</span>
-              </>
+              <span>Verifying...</span>
             ) : (
               <>
                 <span>Authorize Reset</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
-          </button>
+          </Button>
 
-          <div className="mt-6 pt-4 border-t border-brand-iceBorder flex items-center justify-between text-xs text-slate-500 font-medium">
-            <span>Didn't receive it?</span>
+          <div className="mt-6 pt-4 border-t border-surface-divider flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 font-medium">
+            <span>Didn&apos;t receive it?</span>
             <button
               type="button"
               onClick={handleResend}
               disabled={countdown > 0}
-              className={`font-bold flex items-center gap-1.5 ${
-                countdown > 0 ? 'text-slate-400 cursor-not-allowed' : 'text-brand-blue hover:underline'
+              className={`font-bold flex items-center gap-1.5 py-1 ${
+                countdown > 0 ? 'text-slate-400 cursor-not-allowed' : 'text-brand-blue hover:underline cursor-pointer'
               }`}
             >
               <RotateCcw className="w-3.5 h-3.5" />
@@ -216,23 +210,26 @@ const ResetPasswordPage = () => {
       ) : (
         <form onSubmit={handleResetPassword} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+            <label htmlFor="reset-new-password" className="kw-label">
               New Password
             </label>
             <div className="relative">
-              <Lock className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <input
+                id="reset-new-password"
                 type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
                 placeholder="••••••••••••"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 required
-                className="w-full bg-brand-ice/60 border border-brand-iceBorder rounded-xl pl-11 pr-11 py-3 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 transition-all font-medium"
+                className="kw-input pl-10 pr-11"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-brand-blue"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                className="w-9 h-9 rounded-lg flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-brand-blue transition-colors"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
@@ -240,44 +237,41 @@ const ResetPasswordPage = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+            <label htmlFor="reset-confirm-password" className="kw-label">
               Confirm New Password
             </label>
             <div className="relative">
-              <Lock className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
               <input
+                id="reset-confirm-password"
                 type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
                 placeholder="••••••••••••"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
-                className="w-full bg-brand-ice/60 border border-brand-iceBorder rounded-xl pl-11 pr-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 transition-all font-medium"
+                className="kw-input pl-10 pr-4"
               />
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full mt-4 py-4 rounded-full bg-brand-blue hover:bg-brand-blueDark text-white font-bold text-sm shadow-pill hover:shadow-lg flex items-center justify-center gap-2 transition-all disabled:opacity-50"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+          <div className="pt-2">
+            <Button type="submit" size="lg" fullWidth loading={loading}>
+              {loading ? (
                 <span>Updating Password...</span>
-              </>
-            ) : (
-              <>
-                <span>Save New Password</span>
-                <ArrowRight className="w-4 h-4" />
-              </>
-            )}
-          </button>
+              ) : (
+                <>
+                  <span>Save New Password</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </Button>
+          </div>
         </form>
       )}
 
-      <div className="mt-6 text-center text-xs font-medium">
-        <Link to="/login" className="text-slate-500 hover:text-brand-blue">
+      <div className="mt-6 pt-5 border-t border-surface-divider text-center text-xs font-medium">
+        <Link to="/login" className="text-slate-600 hover:text-brand-blue transition-colors">
           Cancel and return to Login
         </Link>
       </div>

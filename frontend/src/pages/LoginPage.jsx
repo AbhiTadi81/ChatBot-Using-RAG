@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import AuthLayout from '../layouts/AuthLayout';
+import Button from '../components/common/Button';
 import { useAuth } from '../hooks/useAuth';
 import { validateEmail } from '../utils/validation';
-import { Eye, EyeOff, Lock, Mail, ArrowRight, Loader2, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail, ArrowRight, AlertCircle } from 'lucide-react';
 
 const LoginPage = () => {
   const navigate = useNavigate();
@@ -64,39 +65,39 @@ const LoginPage = () => {
   return (
     <AuthLayout
       title="Welcome Back"
-      subtitle="Sign in"
+      subtitle="Sign in to your verified knowledge workspace"
     >
       {error && (
-        <div className="mb-6 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2.5 font-medium">
+        <div className="mb-5 kw-alert-error" role="alert">
           <AlertCircle className="w-4 h-4 flex-shrink-0 text-rose-500" />
           <span>{error}</span>
         </div>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Email */}
         <div>
-          <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+          <label htmlFor="login-email" className="kw-label">
             Work Email
           </label>
           <div className="relative">
-            <Mail className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
+              id="login-email"
               type="email"
               name="email"
+              autoComplete="email"
               placeholder="alex@enterprise.com"
               value={formData.email}
               onChange={handleChange}
               required
-              className="w-full bg-brand-ice/60 border border-brand-iceBorder rounded-xl pl-11 pr-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 transition-all font-medium"
+              className="kw-input pl-10 pr-4"
             />
           </div>
         </div>
 
-        {/* Password */}
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
+          <div className="flex items-center justify-between gap-2 mb-1.5">
+            <label htmlFor="login-password" className="kw-label mb-0">
               Password
             </label>
             <Link
@@ -107,63 +108,58 @@ const LoginPage = () => {
             </Link>
           </div>
           <div className="relative">
-            <Lock className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
             <input
+              id="login-password"
               type={showPassword ? 'text' : 'password'}
               name="password"
+              autoComplete="current-password"
               placeholder="••••••••••••"
               value={formData.password}
               onChange={handleChange}
               required
-              className="w-full bg-brand-ice/60 border border-brand-iceBorder rounded-xl pl-11 pr-11 py-3 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20 transition-all font-medium"
+              className="kw-input pl-10 pr-11"
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-brand-blue"
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="w-9 h-9 rounded-lg flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-brand-blue transition-colors"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
         </div>
 
-        {/* Remember me */}
-        <div className="flex items-center">
+        <div className="flex items-center pt-0.5">
           <input
             id="remember-me"
             type="checkbox"
             checked={rememberMe}
             onChange={(e) => setRememberMe(e.target.checked)}
-            className="w-4 h-4 rounded border-brand-iceBorder text-brand-blue focus:ring-brand-blue"
+            className="w-4 h-4 rounded border-brand-iceBorder text-brand-blue focus:ring-brand-blue cursor-pointer"
           />
           <label htmlFor="remember-me" className="ml-2 text-xs text-slate-600 font-medium cursor-pointer">
             Remember this session
           </label>
         </div>
 
-        {/* Submit Button */}
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full mt-4 py-4 rounded-full bg-brand-blue hover:bg-brand-blueDark text-white font-bold text-sm shadow-pill hover:shadow-lg flex items-center justify-center gap-2 transition-all disabled:opacity-50"
-        >
-          {loading ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
+        <div className="pt-2">
+          <Button type="submit" size="lg" fullWidth loading={loading}>
+            {loading ? (
               <span>Authenticating...</span>
-            </>
-          ) : (
-            <>
-              <span>Log In</span>
-              <ArrowRight className="w-4 h-4" />
-            </>
-          )}
-        </button>
+            ) : (
+              <>
+                <span>Log In</span>
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
+          </Button>
+        </div>
       </form>
 
-      {/* Switch to Register */}
-      <div className="mt-6 text-center text-xs text-slate-600 font-medium">
-        Don't have an account yet?{' '}
+      <div className="mt-6 pt-5 border-t border-surface-divider text-center text-xs text-slate-600 font-medium">
+        Don&apos;t have an account yet?{' '}
         <Link to="/register" className="text-brand-blue hover:underline font-bold">
           Create Account
         </Link>

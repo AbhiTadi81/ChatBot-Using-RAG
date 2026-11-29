@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { Sparkles } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
 const demoScenarios = [
@@ -91,11 +92,24 @@ const LandingPage = () => {
   const [streamedWords, setStreamedWords] = useState([]);
   const [citationsVisible, setCitationsVisible] = useState(false);
 
-  const loopTimeoutRef = useRef(null);
+  const timersRef = useRef([]);
   const streamIntervalRef = useRef(null);
   const typeIntervalRef = useRef(null);
 
   const currentScenario = demoScenarios[queryIndex] || demoScenarios[0];
+
+  const clearAllTimers = () => {
+    clearInterval(streamIntervalRef.current);
+    clearInterval(typeIntervalRef.current);
+    timersRef.current.forEach((id) => clearTimeout(id));
+    timersRef.current = [];
+  };
+
+  const scheduleTimeout = (fn, delay) => {
+    const id = window.setTimeout(fn, delay);
+    timersRef.current.push(id);
+    return id;
+  };
 
   // Typewriter effect — types query character by character
   const startTypewriter = (query, onDone) => {
@@ -115,25 +129,25 @@ const LandingPage = () => {
   };
 
   // Generation + streaming phase
-  const startGeneration = (scenario) => {
+  const startGeneration = (scenario, idx) => {
     setUserQuery(scenario.query);
-    setTypewriterText(""); // Cleared immediately so input box is empty
+    setTypewriterText("");
     setChatState("generating");
     setStepText(scenario.step1);
     setStatusMsg("Searching vector clusters...");
     setCitationsVisible(false);
     setStreamedWords([]);
 
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setStepText(scenario.step2);
       setStatusMsg("Verifying cryptographic citations...");
     }, 700);
 
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setStepText("Grounding tokens and pruning unverified claims...");
     }, 1300);
 
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setChatState("streaming");
       setStatusMsg("Grounded Answer generated (210ms)");
       let wordIdx = 0;
@@ -148,13 +162,12 @@ const LandingPage = () => {
         } else {
           clearInterval(streamIntervalRef.current);
           setChatState("completed");
-          setTimeout(() => {
+          scheduleTimeout(() => {
             setCitationsVisible(true);
           }, 200);
 
-          // Auto-restart with next query after 4 seconds of reading time
-          loopTimeoutRef.current = setTimeout(() => {
-            const nextIdx = (queryIndex + 1) % demoScenarios.length;
+          scheduleTimeout(() => {
+            const nextIdx = (idx + 1) % demoScenarios.length;
             setQueryIndex(nextIdx);
             runDemo(nextIdx);
           }, 4000);
@@ -163,8 +176,9 @@ const LandingPage = () => {
     }, 1800);
   };
 
-  // Full demo cycle: type query → submit → generate → stream → repeat
+  // Full demo cycle: type query -> submit -> generate -> stream -> repeat
   const runDemo = (idx) => {
+    clearAllTimers();
     const scenario = demoScenarios[idx];
     setUserQuery("");
     setTypewriterText("");
@@ -173,14 +187,12 @@ const LandingPage = () => {
     setChatState("idle");
     setStatusMsg("Assistant awaiting instruction...");
 
-    // Small pause before typing starts
-    setTimeout(() => {
+    scheduleTimeout(() => {
       startTypewriter(scenario.query, () => {
-        // Brief pause after typing completes, then simulate clicking submit button
         setIsSubmitting(true);
-        setTimeout(() => {
+        scheduleTimeout(() => {
           setIsSubmitting(false);
-          startGeneration(scenario);
+          startGeneration(scenario, idx);
         }, 300);
       });
     }, 400);
@@ -190,16 +202,11 @@ const LandingPage = () => {
   useEffect(() => {
     runDemo(0);
     return () => {
-      clearInterval(streamIntervalRef.current);
-      clearInterval(typeIntervalRef.current);
-      clearTimeout(loopTimeoutRef.current);
+      clearAllTimers();
     };
   }, []);
 
   const handleReplay = () => {
-    clearInterval(streamIntervalRef.current);
-    clearInterval(typeIntervalRef.current);
-    clearTimeout(loopTimeoutRef.current);
     const nextIdx = (queryIndex + 1) % demoScenarios.length;
     setQueryIndex(nextIdx);
     runDemo(nextIdx);
@@ -209,27 +216,30 @@ const LandingPage = () => {
     <div className="bg-brand-ice text-slate-800 font-sans antialiased selection:bg-brand-blue selection:text-white min-h-screen flex flex-col justify-between overflow-x-hidden">
       {/* BEGIN: SiteNavigation */}
       <header className="w-full sticky top-0 z-50 backdrop-blur-md bg-brand-ice/90 border-b border-brand-iceBorder">
-        <div className="max-w-7xl mx-auto px-6 lg:px-12 h-20 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 h-16 sm:h-20 flex items-center justify-between gap-2">
           {/* Brand Logo */}
-          <Link to="/" className="flex items-center group" data-purpose="brand-logo">
-            <span className="text-2xl font-black tracking-tight text-brand-blue hover:opacity-90 transition-opacity">
+          <Link to="/" className="flex items-center gap-2 group flex-shrink-0" data-purpose="brand-logo">
+            <span className="w-8 h-8 rounded-xl bg-brand-blue text-white flex items-center justify-center shadow-button-blue">
+              <Sparkles className="w-4 h-4" />
+            </span>
+            <span className="text-xl sm:text-2xl font-black tracking-tight text-brand-blue group-hover:opacity-90 transition-opacity">
               Knowora
             </span>
           </Link>
 
           {/* Primary Navigation Links */}
-          <nav className="hidden md:flex items-center gap-8 text-[15px] font-semibold text-slate-600" data-purpose="main-nav-links">
+          <nav className="hidden md:flex items-center gap-8 text-sm font-semibold text-slate-600" data-purpose="main-nav-links" aria-label="Primary navigation">
             <a className="hover:text-brand-blue transition-colors" href="#features">Features</a>
             <a className="hover:text-brand-blue transition-colors" href="#how-it-works">How It Works</a>
             <a className="hover:text-brand-blue transition-colors" href="#architecture">Architecture</a>
           </nav>
 
           {/* Action & Auth Controls */}
-          <div className="flex items-center gap-4" data-purpose="auth-controls">
+          <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0" data-purpose="auth-controls">
             {isAuthenticated ? (
               <Link
                 to="/chat"
-                className="inline-flex items-center justify-center px-6 py-2.5 rounded-full text-sm font-bold bg-brand-blue text-white shadow-pill hover:bg-brand-blueDark hover:shadow-lg transition-all duration-200"
+                className="inline-flex items-center justify-center h-9 sm:h-10 px-4 sm:px-6 rounded-full text-xs sm:text-sm font-bold bg-brand-blue text-white shadow-pill hover:bg-brand-blueDark hover:shadow-lg transition-all duration-200 whitespace-nowrap"
               >
                 Go to Workspace &rarr;
               </Link>
@@ -237,13 +247,13 @@ const LandingPage = () => {
               <>
                 <Link
                   to="/login"
-                  className="text-sm font-semibold text-slate-700 hover:text-brand-blue px-3 py-2 transition-colors"
+                  className="inline-flex items-center justify-center h-9 sm:h-10 px-3 text-xs sm:text-sm font-semibold text-slate-700 hover:text-brand-blue transition-colors whitespace-nowrap"
                 >
                   Log In
                 </Link>
                 <Link
                   to="/register"
-                  className="inline-flex items-center justify-center px-6 py-2.5 rounded-full text-sm font-bold bg-brand-blue text-white shadow-pill hover:bg-brand-blueDark hover:shadow-lg transition-all duration-200"
+                  className="inline-flex items-center justify-center h-9 sm:h-10 px-4 sm:px-6 rounded-full text-xs sm:text-sm font-bold bg-brand-blue text-white shadow-pill hover:bg-brand-blueDark hover:shadow-lg transition-all duration-200 whitespace-nowrap"
                 >
                   Get Started
                 </Link>
@@ -256,64 +266,61 @@ const LandingPage = () => {
 
       {/* BEGIN: HeroSection */}
       <main className="flex-grow">
-        <section className="relative pt-12 pb-24 lg:pt-16 lg:pb-32 overflow-hidden" data-purpose="hero-section">
-          {/* Decorative background blur elements */}
-          <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[400px] bg-blue-200/40 rounded-full blur-3xl pointer-events-none -z-10"></div>
-          
-          <div className="max-w-7xl mx-auto px-6 lg:px-12">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-start">
-              {/* Hero Left Column: Headline and Details */}
-              <div className="lg:col-span-6 flex flex-col items-start" data-purpose="hero-copy">
-                {/* Massive Display Typography directly matching reference font & style */}
-                <h1 className="font-display text-5xl sm:text-6xl lg:text-7xl xl:text-[84px] leading-[1.06] text-brand-blue font-bold tracking-tight mb-6">
+        <section className="relative pt-10 pb-16 sm:pt-12 sm:pb-24 lg:pt-16 lg:pb-28 overflow-hidden" data-purpose="hero-section">
+          {/* Decorative background blur */}
+          <div aria-hidden="true" className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[680px] max-w-[95vw] h-[380px] bg-blue-200/40 rounded-full blur-3xl pointer-events-none -z-10"></div>
+
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-start">
+              {/* Hero Left Column */}
+              <div className="lg:col-span-6 flex flex-col items-start min-w-0" data-purpose="hero-copy">
+                <h1 className="font-display text-[clamp(2.35rem,5.4vw,5rem)] leading-[1.06] text-brand-blue font-bold tracking-tight mb-5 sm:mb-6 break-words">
                   Next-Gen<br />
                   Knowledge<br />
                   <span className="highlight-pill text-brand-blue">Exploration</span>
                 </h1>
 
-                {/* Subtitle and Description */}
-                <div className="mb-4">
-                  <span className="text-lg sm:text-xl font-bold text-slate-800 tracking-normal block">
+                <div className="mb-3 sm:mb-4">
+                  <span className="text-base sm:text-xl font-bold text-slate-800 tracking-normal block">
                     Smart Retrieval. Smarter Conversations.
                   </span>
                 </div>
-                <p className="text-base sm:text-lg text-slate-600 max-w-xl leading-relaxed mb-9">
+                <p className="text-sm sm:text-base lg:text-lg text-slate-600 max-w-xl leading-relaxed mb-7 sm:mb-9">
                   Transform unstructured company silos into high-fidelity conversational synthesis. Upload PDFs, enterprise wikis, and databases to discover instant answers with grounded, cryptographically verified source citations.
                 </p>
 
-                {/* Action Buttons matching rounded edge pills in reference UI */}
                 <div className="flex flex-wrap items-center gap-4 w-full sm:w-auto" data-purpose="hero-ctas">
                   <Link
-                    to="/register"
-                    className="px-8 py-4 rounded-full bg-brand-blue text-white font-bold text-base shadow-pill hover:bg-brand-blueDark hover:scale-[1.02] transition-all duration-200 flex items-center justify-center gap-2"
+                    to={isAuthenticated ? '/chat' : '/register'}
+                    className="h-12 px-8 rounded-full bg-brand-blue text-white font-bold text-sm sm:text-base shadow-pill hover:bg-brand-blueDark hover:scale-[1.02] transition-all duration-200 inline-flex items-center justify-center gap-2"
                   >
-                    <span>Start</span>
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <span>{isAuthenticated ? 'Open Workspace' : 'Start Free'}</span>
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                       <path d="M14 5l7 7m0 0l-7 7m7-7H3" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5"></path>
                     </svg>
                   </Link>
                 </div>
 
-                {/* Trust Metrics / Quick Spec Badges */}
-                <div className="mt-10 pt-8 border-t border-brand-iceBorder w-full grid grid-cols-3 gap-4">
+                {/* Trust Metrics */}
+                <div className="mt-8 sm:mt-10 pt-6 sm:pt-8 border-t border-brand-iceBorder w-full grid grid-cols-1 min-[420px]:grid-cols-3 gap-4 sm:gap-6">
                   <div>
-                    <p className="text-2xl font-black text-brand-blue">99.4%</p>
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Citation Accuracy</p>
+                    <p className="text-xl sm:text-2xl font-black text-brand-blue">99.4%</p>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Citation Accuracy</p>
                   </div>
                   <div>
-                    <p className="text-2xl font-black text-slate-900">&lt;240ms</p>
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Vector Retrieval</p>
+                    <p className="text-xl sm:text-2xl font-black text-slate-900">&lt;240ms</p>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Vector Retrieval</p>
                   </div>
                   <div>
-                    <p className="text-2xl font-black text-slate-900">100k+</p>
-                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pages Per Corpus</p>
+                    <p className="text-xl sm:text-2xl font-black text-slate-900">100k+</p>
+                    <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Pages Per Corpus</p>
                   </div>
                 </div>
               </div>
 
-              {/* Hero Right Column: Tall Modern AI Chat Window Preview */}
-              <div className="lg:col-span-6 relative lg:-mt-4" data-purpose="hero-media-showcase">
-                <div className="relative bg-white rounded-[36px] p-6 lg:p-7 shadow-soft-card border border-brand-iceBorder/80 transition-all duration-300 min-h-[540px] flex flex-col justify-between overflow-hidden">
+              {/* Hero Right Column: Interactive Chat Window Preview */}
+              <div className="lg:col-span-6 relative lg:-mt-2 min-w-0 w-full" data-purpose="hero-media-showcase">
+                <div className="relative bg-white rounded-[24px] sm:rounded-[32px] p-4 sm:p-6 lg:p-7 shadow-soft-card border border-brand-iceBorder transition-all duration-300 min-h-[420px] sm:min-h-[500px] lg:min-h-[540px] flex flex-col justify-between overflow-hidden">
                   
                   {/* Chat Window Header with Status & Replay Button */}
                   <div className="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -333,8 +340,10 @@ const LandingPage = () => {
                     </div>
                     <div className="flex items-center gap-2">
                       <button
+                        type="button"
                         onClick={handleReplay}
-                        className="text-slate-400 hover:text-brand-blue hover:bg-slate-50 p-1.5 rounded-lg transition-colors"
+                        aria-label="Replay demonstration animation"
+                        className="w-8 h-8 flex items-center justify-center text-slate-500 hover:text-brand-blue hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
                         title="Replay Animation"
                       >
                         <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -477,9 +486,9 @@ const LandingPage = () => {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between px-3 mt-2 text-[10px] text-slate-400 font-medium">
-                      <span>Deterministic RAG • Zero hallucination</span>
-                      <span>Automated demonstration</span>
+                    <div className="flex items-center justify-between px-3 mt-2 text-[11px] text-slate-500 font-medium">
+                      <span>Hybrid RAG &bull; Verified Citations</span>
+                      <span className="hidden xs:inline">Interactive Demo</span>
                     </div>
                   </div>
 
@@ -490,25 +499,25 @@ const LandingPage = () => {
         </section>
 
         {/* BEGIN: HowItWorksFlow */}
-        <section className="py-20 bg-white border-y border-brand-iceBorder" data-purpose="how-it-works-section" id="how-it-works">
-          <div className="max-w-7xl mx-auto px-6 lg:px-12">
+        <section className="py-16 sm:py-20 bg-white border-y border-brand-iceBorder" data-purpose="how-it-works-section" id="how-it-works">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
             {/* Section Header */}
-            <div className="text-center max-w-2xl mx-auto mb-16">
+            <div className="text-center max-w-2xl mx-auto mb-12 sm:mb-16" id="architecture">
               <div className="inline-block bg-brand-ice text-brand-blue font-bold text-xs uppercase px-4 py-1.5 rounded-full tracking-wider mb-3">
-                Architectural Pipeline
+                Hybrid RAG Architecture
               </div>
-              <h2 className="font-display text-4xl lg:text-5xl text-brand-blue font-bold tracking-tight">
+              <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl text-brand-blue font-bold tracking-tight">
                 How Knowora RAG Operates
               </h2>
-              <p className="text-slate-600 mt-4 text-base">
-                Engineered specifically to avoid model hallucinations through deterministic vector retrieval and context synthesis.
+              <p className="text-slate-600 mt-3 sm:mt-4 text-sm sm:text-base leading-relaxed">
+                Dense BGE-M3 + SPLADE++ sparse retrieval, Reciprocal Rank Fusion, and cross-encoder reranking ground every Gemini response.
               </p>
             </div>
 
             {/* 3-Step Interactive Process Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
               {/* Step 1 */}
-              <div className="relative bg-brand-ice/50 rounded-3xl p-8 border border-brand-iceBorder hover:shadow-soft-card transition-shadow duration-300">
+              <div className="relative bg-brand-ice/50 rounded-3xl p-6 sm:p-8 border border-brand-iceBorder hover:shadow-soft-card transition-shadow duration-300">
                 <div className="w-12 h-12 rounded-2xl bg-brand-blue text-white flex items-center justify-center font-black text-xl mb-6 shadow-md shadow-brand-blue/20">
                   1
                 </div>
@@ -569,20 +578,20 @@ const LandingPage = () => {
         {/* END: HowItWorksFlow */}
 
         {/* BEGIN: FeatureGrid */}
-        <section className="py-24 bg-brand-ice" data-purpose="core-features" id="features">
-          <div className="max-w-7xl mx-auto px-6 lg:px-12">
-            <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6">
+        <section className="py-16 sm:py-24 bg-brand-ice" data-purpose="core-features" id="features">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
+            <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 sm:mb-14 gap-5">
               <div>
                 <span className="text-xs font-black uppercase text-brand-blue tracking-widest">Enterprise Foundation</span>
-                <h2 className="font-display text-4xl lg:text-5xl text-slate-900 font-bold mt-2">
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl text-slate-900 font-bold mt-2">
                   Features Built for Serious Knowledge Bases
                 </h2>
               </div>
-              <p className="text-slate-600 max-w-md text-sm sm:text-base">
-                Engineered for compliance officers, engineering leads, and research analysts who cannot afford fabricated outputs.
+              <p className="text-slate-600 max-w-md text-sm sm:text-base leading-relaxed">
+                Engineered for compliance officers, engineering leads, and research analysts who require grounded, traceable outputs.
               </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
               {/* Card 1 */}
               <div className="bg-white rounded-3xl p-7 shadow-sm border border-brand-iceBorder hover:-translate-y-1 transition-transform duration-200">
                 <div className="w-12 h-12 rounded-2xl bg-blue-50 text-brand-blue flex items-center justify-center mb-5">
@@ -627,22 +636,22 @@ const LandingPage = () => {
         {/* END: FeatureGrid */}
 
         {/* BEGIN: CallToActionBanner */}
-        <section className="pb-24 pt-6 bg-brand-ice" data-purpose="cta-banner">
-          <div className="max-w-7xl mx-auto px-6 lg:px-12">
-            <div className="relative bg-brand-blue rounded-[36px] p-10 sm:p-16 overflow-hidden text-center text-white shadow-2xl">
+        <section className="pb-16 sm:pb-24 pt-6 bg-brand-ice" data-purpose="cta-banner">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
+            <div className="relative bg-brand-blue rounded-[24px] sm:rounded-[36px] p-7 sm:p-14 lg:p-16 overflow-hidden text-center text-white shadow-2xl">
               {/* Decorative glow accents */}
-              <div className="absolute -right-20 -top-20 w-80 h-80 bg-brand-lime opacity-25 rounded-full blur-3xl pointer-events-none"></div>
-              <div className="absolute -left-20 -bottom-20 w-80 h-80 bg-indigo-400 opacity-20 rounded-full blur-3xl pointer-events-none"></div>
+              <div aria-hidden="true" className="absolute -right-20 -top-20 w-80 h-80 bg-brand-lime opacity-25 rounded-full blur-3xl pointer-events-none"></div>
+              <div aria-hidden="true" className="absolute -left-20 -bottom-20 w-80 h-80 bg-indigo-400 opacity-20 rounded-full blur-3xl pointer-events-none"></div>
               <div className="relative z-10 max-w-3xl mx-auto">
-                <h2 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold leading-tight mb-6">
+                <h2 className="font-display text-3xl sm:text-4xl lg:text-5xl font-bold leading-tight mb-6">
                   Elevate your internal knowledge into active intelligence today.
                 </h2>
                 <div className="flex flex-wrap items-center justify-center gap-4">
                   <Link
-                    to="/register"
-                    className="px-8 py-4 rounded-full bg-brand-lime text-slate-900 font-extrabold hover:bg-brand-limeGlow transition-colors duration-200 shadow-lg"
+                    to={isAuthenticated ? '/chat' : '/register'}
+                    className="h-12 px-8 rounded-full bg-brand-lime text-slate-900 font-extrabold hover:bg-brand-limeGlow transition-colors duration-200 shadow-lg inline-flex items-center justify-center text-sm sm:text-base"
                   >
-                    Create Free Account
+                    {isAuthenticated ? 'Enter Workspace' : 'Create Free Account'}
                   </Link>
                 </div>
               </div>
@@ -653,57 +662,53 @@ const LandingPage = () => {
       </main>
 
       {/* BEGIN: SiteFooter */}
-      <footer className="bg-white border-t border-brand-iceBorder py-14" data-purpose="site-footer">
-        <div className="max-w-7xl mx-auto px-6 lg:px-12">
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-10 mb-12">
+      <footer className="bg-white border-t border-brand-iceBorder py-12 sm:py-14" data-purpose="site-footer">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-8 sm:gap-10 mb-10 sm:mb-12">
             {/* Col 1: Brand Info */}
-            <div className="md:col-span-2">
-              <div className="flex items-center mb-4">
+            <div className="sm:col-span-2">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="w-7 h-7 rounded-lg bg-brand-blue text-white flex items-center justify-center shadow-xs">
+                  <Sparkles className="w-3.5 h-3.5" />
+                </span>
                 <span className="text-xl font-black text-brand-blue tracking-tight">Knowora</span>
               </div>
-              <p className="text-slate-500 text-sm max-w-sm mb-6 leading-relaxed">
-                The next-generation retrieval-augmented intelligence platform for modern engineering, legal, and operational enterprise teams.
+              <p className="text-slate-600 text-sm max-w-sm leading-relaxed">
+                Hybrid RAG intelligence platform built for verified PDF synthesis, dense-sparse retrieval, and citation-backed answers.
               </p>
             </div>
             {/* Col 2: Product */}
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-4">Product</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3.5">Platform</h4>
               <ul className="space-y-2.5 text-sm text-slate-600 font-medium">
-                <li><a className="hover:text-brand-blue transition-colors" href="#">Vector Engine</a></li>
-                <li><a className="hover:text-brand-blue transition-colors" href="#">Hybrid Reranker</a></li>
-                <li><a className="hover:text-brand-blue transition-colors" href="#">Citation Verifier</a></li>
-                <li><a className="hover:text-brand-blue transition-colors" href="#">Connector Hub</a></li>
+                <li><a className="hover:text-brand-blue transition-colors" href="#architecture">Hybrid RAG Engine</a></li>
+                <li><a className="hover:text-brand-blue transition-colors" href="#how-it-works">Ingestion Pipeline</a></li>
+                <li><a className="hover:text-brand-blue transition-colors" href="#features">Security &amp; RBAC</a></li>
               </ul>
             </div>
-            {/* Col 3: Resources */}
+            {/* Col 3: Workspace */}
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-4">Resources</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3.5">Workspace</h4>
               <ul className="space-y-2.5 text-sm text-slate-600 font-medium">
-                <li><a className="hover:text-brand-blue transition-colors" href="#">Documentation</a></li>
-                <li><a className="hover:text-brand-blue transition-colors" href="#">API Reference</a></li>
-                <li><a className="hover:text-brand-blue transition-colors" href="#">Benchmark Papers</a></li>
-                <li><a className="hover:text-brand-blue transition-colors" href="#">Python SDK</a></li>
+                <li><Link className="hover:text-brand-blue transition-colors" to="/chat">Chat Workspace</Link></li>
+                <li><Link className="hover:text-brand-blue transition-colors" to="/documents">Documents</Link></li>
+                <li><Link className="hover:text-brand-blue transition-colors" to="/analytics">Analytics</Link></li>
               </ul>
             </div>
-            {/* Col 4: Company */}
+            {/* Col 4: Account */}
             <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-4">Company</h4>
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 mb-3.5">Account</h4>
               <ul className="space-y-2.5 text-sm text-slate-600 font-medium">
-                <li><a className="hover:text-brand-blue transition-colors" href="#">About Us</a></li>
-                <li><a className="hover:text-brand-blue transition-colors" href="#">Careers</a></li>
-                <li><a className="hover:text-brand-blue transition-colors" href="#">Privacy Policy</a></li>
-                <li><a className="hover:text-brand-blue transition-colors" href="#">Contact</a></li>
+                <li><Link className="hover:text-brand-blue transition-colors" to="/login">Log In</Link></li>
+                <li><Link className="hover:text-brand-blue transition-colors" to="/register">Create Account</Link></li>
+                <li><Link className="hover:text-brand-blue transition-colors" to="/forgot-password">Reset Password</Link></li>
               </ul>
             </div>
           </div>
           {/* Bottom Bar */}
-          <div className="pt-8 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
-            <p>© 2026 Knowora RAG Solutions Inc. All rights reserved.</p>
-            <div className="flex items-center gap-6">
-              <a className="hover:text-slate-800" href="#">System Status</a>
-              <a className="hover:text-slate-800" href="#">Trust Center</a>
-              <a className="hover:text-slate-800" href="#">Subprocessors</a>
-            </div>
+          <div className="pt-6 sm:pt-8 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-3 text-center sm:text-left">
+            <p>&copy; 2026 Knowora RAG Solutions Inc. All rights reserved.</p>
+            <span className="text-slate-500 font-medium">BGE-M3 &bull; SPLADE++ &bull; Pinecone &bull; Gemini</span>
           </div>
         </div>
       </footer>

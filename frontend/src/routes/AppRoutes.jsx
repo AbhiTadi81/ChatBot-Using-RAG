@@ -16,6 +16,7 @@ import KnowledgeBasePage from '../pages/KnowledgeBasePage';
 import ChatHistoryPage from '../pages/ChatHistoryPage';
 import AnalyticsPage from '../pages/AnalyticsPage';
 import SettingsPage from '../pages/SettingsPage';
+import NotFoundPage from '../pages/NotFoundPage';
 
 const AppRoutes = () => {
   return (
@@ -89,7 +90,7 @@ const AppRoutes = () => {
       />
 
       {/* Fallback */}
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 };
