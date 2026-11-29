@@ -131,7 +131,10 @@ services:
           name: knowora-ai-service
           envVarKey: AI_SERVICE_SECRET
       - key: BACKEND_INTERNAL_URL
-        value: http://knowora-backend:5000
+        fromService:
+          type: web
+          name: knowora-backend
+          property: url
       - key: PINECONE_API_KEY
         sync: false
       - key: PINECONE_INDEX_NAME

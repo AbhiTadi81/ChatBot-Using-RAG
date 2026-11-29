@@ -18,44 +18,66 @@ const cacheService = require('./services/cacheService');
 
 const app = express();
 
+// Trust reverse-proxy headers (Render, Railway, Nginx) so rate limiting uses client IP
+app.set('trust proxy', 1);
+
 // Security Headers
 app.use(helmet());
 
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const isOriginAllowed = (origin, allowedList, nodeEnv) => {
+  if (!origin) return true;
+  const normalizedOrigin = origin.replace(/\/+$/, '');
+
+  if (nodeEnv !== 'production') {
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(normalizedOrigin)) {
+      return true;
+    }
+  }
+
+  return allowedList.some((allowed) => {
+    if (!allowed || allowed === '*') return false;
+    if (allowed === normalizedOrigin) return true;
+
+    // Explicit wildcard pattern in ALLOWED_ORIGINS (e.g. https://knowora-*.vercel.app)
+    if (allowed.includes('*')) {
+      const pattern = `^${allowed.split('*').map(escapeRegex).join('[a-zA-Z0-9-]+')}$`;
+      return new RegExp(pattern).test(normalizedOrigin);
+    }
+
+    // Scope Vercel preview domains ONLY to the configured project prefix
+    if (allowed.endsWith('.vercel.app')) {
+      const projectName = allowed.replace(/^https?:\/\//, '').replace(/\.vercel\.app$/, '');
+      if (projectName) {
+        const previewRegex = new RegExp(`^https://${escapeRegex(projectName)}-[a-z0-9-]+\\.vercel\\.app$`);
+        if (previewRegex.test(normalizedOrigin)) return true;
+      }
+    }
+
+    return false;
+  });
+};
+
 // Production CORS Configuration
-const allowedOriginList = env.ALLOWED_ORIGINS || [env.FRONTEND_URL];
+const allowedOriginList = env.ALLOWED_ORIGINS || [];
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (e.g. mobile apps, curl, uptime monitors, server-to-server)
-      if (!origin) {
+      if (isOriginAllowed(origin, allowedOriginList, env.NODE_ENV)) {
         return callback(null, true);
       }
-
-      // In development or test, allow localhost and 127.0.0.1 on any port
-      if (env.NODE_ENV !== 'production') {
-        const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
-        if (isLocal) {
-          return callback(null, true);
-        }
-      }
-
-      // Check configured production origins
-      const isAllowed = allowedOriginList.some((allowed) => {
-        if (allowed === origin) return true;
-        // Support Vercel wildcard preview domains (e.g. https://knowora-*-yourname.vercel.app)
-        if (origin.endsWith('.vercel.app') && allowed.includes('vercel.app')) return true;
-        return false;
-      });
-
-      if (isAllowed) {
-        return callback(null, true);
-      }
-
-      return callback(new Error(`CORS Error: Origin ${origin} not allowed by Access-Control-Allow-Origin policy`));
+      const corsErr = new Error(
+        `CORS Error: Origin ${origin} not allowed by Access-Control-Allow-Origin policy`
+      );
+      corsErr.statusCode = 403;
+      corsErr.expose = true;
+      return callback(corsErr);
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-service-secret', 'Cache-Control', 'Accept']
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-service-secret', 'Cache-Control', 'Accept'],
+    optionsSuccessStatus: 204
   })
 );
 
@@ -74,7 +96,7 @@ const healthHandler = (req, res) => {
 
   const payload = {
     status: isDbConnected ? 'healthy' : 'degraded',
-    service: 'knowora-backend-gateway',
+    service: 'backend',
     environment: env.NODE_ENV,
     database: isDbConnected ? 'connected' : 'disconnected',
     cache: cacheService.isReady() ? 'connected' : 'bypassed',
@@ -112,4 +134,3 @@ app.use((req, res) => {
 app.use(errorHandler);
 
 module.exports = app;
-

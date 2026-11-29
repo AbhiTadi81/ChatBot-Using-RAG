@@ -1,14 +1,8 @@
-import fs from 'fs';
-import path from 'path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const localEnv = path.resolve(__dirname, '.env');
-const rootEnv = path.resolve(__dirname, '../.env');
-const envDir = fs.existsSync(localEnv) ? '.' : fs.existsSync(rootEnv) ? '..' : '.';
-
 export default defineConfig({
-  envDir,
+  envDir: '.',
   plugins: [react()],
   server: {
     port: 3000,

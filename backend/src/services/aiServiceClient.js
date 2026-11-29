@@ -3,8 +3,39 @@ const env = require('../config/environment');
 
 class AIServiceClient {
   constructor() {
-    this.baseURL = (env.AI_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+    this.baseURL = (env.AI_SERVICE_URL || '').replace(/\/+$/, '');
     this.secret = env.AI_SERVICE_SECRET;
+  }
+
+  ensureConfigured() {
+    if (!this.baseURL) {
+      const err = new Error('AI service is not configured.');
+      err.statusCode = 503;
+      err.expose = true;
+      throw err;
+    }
+  }
+
+  toPublicError(err) {
+    if (err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT') {
+      const timeoutErr = new Error('The AI service timed out while processing your request. Please retry.');
+      timeoutErr.statusCode = 504;
+      timeoutErr.expose = true;
+      return timeoutErr;
+    }
+    if (err.code === 'ECONNREFUSED' || err.code === 'ENOTFOUND' || !err.response) {
+      const unavailableErr = new Error('The AI service is temporarily unreachable. Please retry in a moment.');
+      unavailableErr.statusCode = 503;
+      unavailableErr.expose = true;
+      return unavailableErr;
+    }
+    if (err.response.status === 401 || err.response.status === 503) {
+      const upstreamErr = new Error('AI service authentication or availability check failed.');
+      upstreamErr.statusCode = 503;
+      upstreamErr.expose = true;
+      return upstreamErr;
+    }
+    return err;
   }
 
   /**
@@ -32,10 +63,11 @@ class AIServiceClient {
         }
       }
     }
-    throw lastError;
+    throw this.toPublicError(lastError);
   }
 
   async chat({ query, conversationId, documentIds = [], topK = 8, retrievalMode = null }) {
+    this.ensureConfigured();
     const payload = {
       query,
       conversation_id: conversationId,
@@ -64,6 +96,7 @@ class AIServiceClient {
   }
 
   async streamChat({ query, conversationId, documentIds = [], topK = 8, retrievalMode = null }) {
+    this.ensureConfigured();
     const payload = {
       query,
       conversation_id: conversationId,
@@ -73,30 +106,39 @@ class AIServiceClient {
     if (retrievalMode) {
       payload.retrieval_mode = retrievalMode;
     }
-    const response = await axios.post(
-      `${this.baseURL}/api/v1/chat/stream`,
-      payload,
-      {
-        headers: {
-          'Content-Type': 'application/json',
-          'x-service-secret': this.secret
-        },
-        responseType: 'stream',
-        timeout: 90000
-      }
-    );
-    return response.data; // Node.js Readable Stream
+    try {
+      const response = await axios.post(
+        `${this.baseURL}/api/v1/chat/stream`,
+        payload,
+        {
+          headers: {
+            'Content-Type': 'application/json',
+            'x-service-secret': this.secret
+          },
+          responseType: 'stream',
+          timeout: 90000
+        }
+      );
+      return response.data; // Node.js Readable Stream
+    } catch (err) {
+      throw this.toPublicError(err);
+    }
   }
 
   async deleteDocument(documentId, conversationId) {
-    const response = await axios.delete(`${this.baseURL}/api/v1/documents/${documentId}`, {
-      params: { conversation_id: conversationId },
-      headers: {
-        'x-service-secret': this.secret
-      },
-      timeout: 10000
-    });
-    return response.data;
+    this.ensureConfigured();
+    try {
+      const response = await axios.delete(`${this.baseURL}/api/v1/documents/${documentId}`, {
+        params: { conversation_id: conversationId },
+        headers: {
+          'x-service-secret': this.secret
+        },
+        timeout: 10000
+      });
+      return response.data;
+    } catch (err) {
+      throw this.toPublicError(err);
+    }
   }
 }
 

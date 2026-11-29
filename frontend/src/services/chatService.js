@@ -1,4 +1,4 @@
-import api, { API_BASE_URL } from './api';
+import api, { API_BASE_URL, API_CONFIG_ERROR, formatApiError } from './api';
 
 export const chatService = {
   async getConversations() {
@@ -54,7 +54,14 @@ export const chatService = {
     };
 
     try {
-      const response = await fetch(`${API_BASE_URL}/chat/stream`, {
+      if (API_CONFIG_ERROR || !API_BASE_URL) {
+        throw new Error(
+          API_CONFIG_ERROR || 'Backend API URL is not configured (VITE_API_URL).'
+        );
+      }
+
+      const streamUrl = `${API_BASE_URL.replace(/\/+$/, '')}/chat/stream`;
+      const response = await fetch(streamUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -69,8 +76,21 @@ export const chatService = {
       });
 
       if (!response.ok) {
+        if (response.status === 401 && localStorage.getItem('beyond_token')) {
+          localStorage.removeItem('beyond_token');
+          localStorage.removeItem('beyond_user');
+          window.location.href = '/login';
+          return;
+        }
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData.message || `Server returned ${response.status}`);
+      }
+
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('text/html')) {
+        throw new Error(
+          `Received HTML instead of an event stream from ${streamUrl}. Verify VITE_API_URL points to your backend /api endpoint.`
+        );
       }
 
       const reader = response.body.getReader();
@@ -122,7 +142,11 @@ export const chatService = {
       } else {
         hasFailed = true;
         isCompleted = true;
-        if (onError) onError(err);
+        const message =
+          err instanceof TypeError || /failed to fetch|networkerror/i.test(err?.message || '')
+            ? formatApiError(err)
+            : err?.message || 'Streaming connection failed.';
+        if (onError) onError(new Error(message));
       }
     }
   }

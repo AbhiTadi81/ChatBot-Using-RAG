@@ -28,9 +28,21 @@ class BackgroundJobWorker:
     def __init__(self) -> None:
         backend_env_path = Path(__file__).resolve().parents[3] / "backend" / ".env"
         backend_env = dotenv_values(backend_env_path) if backend_env_path.is_file() else {}
-        self.backend_url = os.getenv(
-            "BACKEND_INTERNAL_URL", "http://127.0.0.1:5000"
-        ).rstrip("/")
+        is_prod = settings.NODE_ENV == "production"
+        default_backend_url = "" if is_prod else "http://127.0.0.1:5000"
+        self.backend_url = os.getenv("BACKEND_INTERNAL_URL", default_backend_url).strip().rstrip("/")
+        if is_prod and not self.backend_url:
+            raise RuntimeError(
+                "BACKEND_INTERNAL_URL is required in production for the AI background worker."
+            )
+        if (
+            is_prod
+            and os.getenv("ALLOW_LOCALHOST_IN_PROD") != "true"
+            and any(host in self.backend_url.lower() for host in ("localhost", "127.0.0.1"))
+        ):
+            raise RuntimeError(
+                "BACKEND_INTERNAL_URL cannot target localhost/127.0.0.1 in production."
+            )
         self.service_secret = settings.AI_SERVICE_SECRET or backend_env.get("AI_SERVICE_SECRET", "")
         self.worker_id = f"{socket.gethostname()}-{os.getpid()}"
         if not self.service_secret:

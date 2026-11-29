@@ -8,7 +8,7 @@ const startServer = async () => {
   // Connect to MongoDB
   await connectDB();
 
-  const server = app.listen(env.PORT, () => {
+  const server = app.listen(env.PORT, '0.0.0.0', () => {
     console.log('==================================================');
     console.log(`🚀 Knowora Gateway running on port ${env.PORT}`);
     console.log(`🌐 Environment: ${env.NODE_ENV}`);

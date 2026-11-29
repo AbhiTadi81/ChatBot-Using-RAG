@@ -1,6 +1,30 @@
+const env = require('../config/environment');
+
 const errorHandler = (err, req, res, next) => {
-  if (process.env.NODE_ENV !== 'test') {
-    console.error(`[Error] ${req.method} ${req.url} - ${err.stack || err.message}`);
+  if (env.NODE_ENV !== 'test') {
+    console.error(
+      `[Error] ${req.method} ${req.originalUrl || req.url} - ${
+        env.NODE_ENV === 'production' ? err.message : err.stack || err.message
+      }`
+    );
+  }
+
+  // CORS origin rejection
+  if (err.message && err.message.startsWith('CORS Error:')) {
+    return res.status(403).json({
+      success: false,
+      message: 'Origin not allowed by CORS policy.',
+      data: null
+    });
+  }
+
+  // JWT errors
+  if (err.name === 'JsonWebTokenError' || err.name === 'TokenExpiredError') {
+    return res.status(401).json({
+      success: false,
+      message: 'Invalid or expired authentication token.',
+      data: null
+    });
   }
 
   // Mongoose validation error
@@ -33,9 +57,14 @@ const errorHandler = (err, req, res, next) => {
   }
 
   const statusCode = err.statusCode || err.status || 500;
-  res.status(statusCode).json({
+  const safeMessage =
+    env.NODE_ENV === 'production' && statusCode >= 500 && !err.expose
+      ? 'Internal Server Error'
+      : err.message || 'Internal Server Error';
+
+  return res.status(statusCode).json({
     success: false,
-    message: err.message || 'Internal Server Error',
+    message: safeMessage,
     data: null
   });
 };

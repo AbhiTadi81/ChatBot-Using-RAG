@@ -13,14 +13,29 @@ const dotenv = require('dotenv');
 });
 
 const NODE_ENV = process.env.NODE_ENV || 'development';
-const FRONTEND_URL = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
-const AI_SERVICE_URL = (process.env.AI_SERVICE_URL || 'http://localhost:8000').replace(/\/+$/, '');
+const isProduction = NODE_ENV === 'production';
+const LOCALHOST_HOST_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i;
+
+const trimOrigin = (url = '') => String(url).trim().replace(/\/+$/, '');
+
+const FRONTEND_URL = trimOrigin(
+  process.env.FRONTEND_URL || (isProduction ? '' : 'http://localhost:3000')
+);
+const AI_SERVICE_URL = trimOrigin(
+  process.env.AI_SERVICE_URL || (isProduction ? '' : 'http://localhost:8000')
+);
+const MONGODB_URI = (
+  process.env.MONGODB_URI || (isProduction ? '' : 'mongodb://127.0.0.1:27017/beyond_rag_saas')
+).trim();
 
 // Parse allowed CORS origins
-const allowedOrigins = [FRONTEND_URL];
+const allowedOrigins = [];
+if (FRONTEND_URL) {
+  allowedOrigins.push(FRONTEND_URL);
+}
 if (process.env.ALLOWED_ORIGINS) {
   process.env.ALLOWED_ORIGINS.split(',').forEach((origin) => {
-    const trimmed = origin.trim().replace(/\/+$/, '');
+    const trimmed = trimOrigin(origin);
     if (trimmed && !allowedOrigins.includes(trimmed)) {
       allowedOrigins.push(trimmed);
     }
@@ -29,27 +44,40 @@ if (process.env.ALLOWED_ORIGINS) {
 
 // Startup validation for production environments
 const validateEnvironment = () => {
-  if (NODE_ENV === 'production') {
-    const requiredVars = [
-      'MONGODB_URI',
-      'JWT_SECRET',
-      'RESET_TOKEN_SECRET',
-      'FRONTEND_URL',
-      'AI_SERVICE_URL',
-      'AI_SERVICE_SECRET'
-    ];
+  if (!isProduction) return;
 
-    const missing = requiredVars.filter((varName) => !process.env[varName]);
-    if (missing.length > 0) {
-      console.error('===============================================================');
-      console.error('❌ FATAL: MISSING REQUIRED PRODUCTION ENVIRONMENT VARIABLES');
-      console.error(`   The following required variables are not configured:`);
-      missing.forEach((v) => console.error(`     - ${v}`));
-      console.error('   Please configure these in your Render Web Service dashboard.');
-      console.error('===============================================================');
-      throw new Error(`Production environment validation failed: Missing [${missing.join(', ')}]`);
+  const requiredVars = [
+    'MONGODB_URI',
+    'JWT_SECRET',
+    'RESET_TOKEN_SECRET',
+    'FRONTEND_URL',
+    'AI_SERVICE_URL',
+    'AI_SERVICE_SECRET'
+  ];
+
+  const missing = requiredVars.filter((varName) => !process.env[varName]);
+  if (missing.length > 0) {
+    console.error('===============================================================');
+    console.error('❌ FATAL: MISSING REQUIRED PRODUCTION ENVIRONMENT VARIABLES');
+    console.error('   The following required variables are not configured:');
+    missing.forEach((v) => console.error(`     - ${v}`));
+    console.error('   Configure these in your backend hosting dashboard (e.g. Render).');
+    console.error('===============================================================');
+    throw new Error(`Production environment validation failed: Missing [${missing.join(', ')}]`);
+  }
+
+  if (process.env.ALLOW_LOCALHOST_IN_PROD !== 'true') {
+    const invalidLocalUrls = [];
+    if (LOCALHOST_HOST_REGEX.test(AI_SERVICE_URL)) invalidLocalUrls.push('AI_SERVICE_URL');
+    if (LOCALHOST_HOST_REGEX.test(FRONTEND_URL)) invalidLocalUrls.push('FRONTEND_URL');
+    if (/^mongodb(\+srv)?:\/\/(localhost|127\.0\.0\.1)/i.test(MONGODB_URI)) {
+      invalidLocalUrls.push('MONGODB_URI');
     }
-
+    if (invalidLocalUrls.length > 0) {
+      throw new Error(
+        `Production configuration error: [${invalidLocalUrls.join(', ')}] cannot target localhost/127.0.0.1 in production.`
+      );
+    }
   }
 };
 
@@ -58,12 +86,12 @@ validateEnvironment();
 module.exports = {
   NODE_ENV,
   PORT: parseInt(process.env.PORT || '5000', 10),
-  MONGODB_URI: process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/beyond_rag_saas',
-  
+  MONGODB_URI,
+
   JWT_SECRET: process.env.JWT_SECRET || '',
   JWT_EXPIRES_IN: process.env.JWT_EXPIRES_IN || '7d',
   RESET_TOKEN_SECRET: process.env.RESET_TOKEN_SECRET || '',
-  
+
   FRONTEND_URL,
   ALLOWED_ORIGINS: allowedOrigins,
   AI_SERVICE_URL,
@@ -73,7 +101,7 @@ module.exports = {
     1,
     parseInt(process.env.CONVERSATION_INACTIVITY_HOURS || '24', 10)
   ),
-  
+
   // Standard SMTP Configuration
   SMTP_HOST: process.env.SMTP_HOST || '',
   SMTP_PORT: parseInt(process.env.SMTP_PORT || '587', 10),
@@ -89,7 +117,7 @@ module.exports = {
   MAILJET_SECRET_KEY: process.env.MAILJET_SECRET_KEY || process.env.MAILJET_API_SECRET || '',
   MAILJET_SENDER_EMAIL: process.env.MAILJET_SENDER_EMAIL || 'noreply@beyondintelligence.ai',
   MAILJET_SENDER_NAME: process.env.MAILJET_SENDER_NAME || 'Beyond Intelligence',
-  
+
   OTP_EXPIRY_MINUTES: parseInt(process.env.OTP_EXPIRY_MINUTES || '5', 10),
   OTP_RESEND_COOLDOWN_SECONDS: parseInt(process.env.OTP_RESEND_COOLDOWN_SECONDS || '60', 10),
   MAX_OTP_ATTEMPTS: parseInt(process.env.MAX_OTP_ATTEMPTS || '5', 10)
