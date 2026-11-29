@@ -21,7 +21,7 @@ Python FastAPI AI Service (:8000) ◄──────── Python Background 
         ├── Fusion & Reranking     (RRF k=60 + BAAI/bge-reranker-v2-m3 Cross-Encoder)
         └── LLM Answer Synthesis   (Google Gemini streaming SSE + grounded citations)
 
-Optional: Redis cache (backend user-scoped read cache; MongoDB handles job persistence)
+Process-local in-memory Redis-compatible cache (user-scoped, bounded; MongoDB remains the source of truth)
 ```
 
 ### Core Capabilities
@@ -34,7 +34,7 @@ Optional: Redis cache (backend user-scoped read cache; MongoDB handles job persi
 ## Technology Stack
 
 - **Frontend**: React 18, Vite 6, Tailwind CSS 3, React Router 6, Axios, Lucide Icons, React Markdown
-- **Backend API Gateway**: Node.js 18+, Express 4, Mongoose 8, MongoDB GridFS, JWT, Bcrypt, Multer, Nodemailer / Mailjet, optional Redis 4
+- **Backend API Gateway**: Node.js 18+, Express 4, Mongoose 8, MongoDB GridFS, JWT, Bcrypt, Multer, Nodemailer / Mailjet, bounded in-memory cache
 - **AI Microservice & Worker**: Python 3.10+, FastAPI, Uvicorn, Pydantic v2, PyTorch, Hugging Face Transformers (`BAAI/bge-m3`, `prithivida/Splade_PP_en_v1`, `BAAI/bge-reranker-v2-m3`), `tiktoken`, `langchain-text-splitters`, `rank-bm25`, PyPDF, PyMuPDF, Google GenAI SDK (`google-genai`), Pinecone SDK
 
 ---
@@ -75,7 +75,7 @@ Chatbot-RAG/
 - **MongoDB** (local MongoDB Community Server or MongoDB Atlas URI)
 - **Pinecone Serverless** API key (dual indexes: 1024-dim cosine dense + dotproduct sparse)
 - **Google Gemini** API key (`GOOGLE_API_KEY`)
-- **Optional**: Redis (`REDIS_URL`) for backend response caching; Mailjet / SMTP credentials for email OTP delivery
+- Mailjet / SMTP credentials for email OTP delivery
 
 ---
 
@@ -86,7 +86,7 @@ The backend and AI service load ignored `.env` files from their service director
 Never commit real secrets to source control. Required keys include:
 
 - **Frontend**: `VITE_API_URL` (required; use the local example only for development)
-- **Backend**: `PORT`, `NODE_ENV`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `RESET_TOKEN_SECRET`, `FRONTEND_URL`, `AI_SERVICE_URL`, `AI_SERVICE_SECRET`, Mailjet/SMTP vars, optional `REDIS_URL`
+- **Backend**: `PORT`, `NODE_ENV`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `RESET_TOKEN_SECRET`, `FRONTEND_URL`, `AI_SERVICE_URL`, `AI_SERVICE_SECRET`, Mailjet/SMTP vars. Response caching is in-process; no Redis URL or separate service is needed.
 - **AI Service & Worker**: `PORT`, `PINECONE_API_KEY`, `PINECONE_INDEX_NAME` (`knowora-hybrid-dense`), `PINECONE_SPARSE_INDEX_NAME` (`knowora-hybrid-sparse`), `PINECONE_DENSE_DIMENSION` (`1024`), `DENSE_EMBEDDING_MODEL` (`BAAI/bge-m3`), `SPARSE_EMBEDDING_MODEL` (`prithivida/Splade_PP_en_v1`), `RERANKER_MODEL` (`BAAI/bge-reranker-v2-m3`), `RERANKER_PROVIDER` (`local` or `pinecone`), `GOOGLE_API_KEY`, `LLM_MODEL`, `AI_SERVICE_SECRET`; the background worker also requires `BACKEND_INTERNAL_URL`
 
 ---
@@ -127,7 +127,7 @@ Application endpoints when running locally:
 - Backend Health: `http://localhost:5000/api/health`
 - AI Service Health & Docs: `http://localhost:8000/health` and `http://localhost:8000/docs`
 
-The backend health endpoint reports `healthy` only after MongoDB is connected. The AI health endpoint reports `unhealthy` until its vector indexes and LLM configuration are available. AI API routes are service-to-service and are not CORS-enabled for browser access.
+The backend health endpoints (`/`, `/health`, and `/api/health`) report `healthy` only after MongoDB is connected. The AI health endpoint reports `unhealthy` until its vector indexes and LLM configuration are available. AI API routes are service-to-service and are not CORS-enabled for browser access.
 
 ---
 
@@ -140,7 +140,7 @@ The backend health endpoint reports `healthy` only after MongoDB is connected. T
    - Note: Running `BAAI/bge-m3`, `SPLADE++`, and `BAAI/bge-reranker-v2-m3` in-process requires >= 4 GB RAM (`pro`), or set `RERANKER_PROVIDER=pinecone` to use `standard` (2 GB RAM) for the AI web service.
 4. **Vercel (Frontend)**: Deploy with Root Directory set to `frontend`, Build Command `npm run build`, Output Directory `dist`, SPA rewrites from `frontend/vercel.json`, and `VITE_API_URL` set to the HTTPS backend URL ending in `/api`. In Render, set `FRONTEND_URL` to the exact deployed Vercel origin and include any explicitly approved custom/preview origins in `ALLOWED_ORIGINS`. Never use a wildcard origin.
 
-Do not set `REDIS_URL` unless a reachable Redis-compatible service has been provisioned. The backend safely bypasses caching when it is unset.
+The backend's Redis-compatible cache is in-process, bounded to 1,000 entries and approximately 16 MiB of serialized keys and values, with a 256 KiB per-entry limit and LRU eviction. Existing read-cache TTLs remain 10–15 seconds (30 seconds by default); full conversation histories are not cached. Cache statistics are available through the cache service and logged on graceful shutdown. Cache data is local to one process, is lost on restart, and is never the permanent source of truth; MongoDB remains authoritative. No `REDIS_URL` or external Redis service is required.
 
 ---
 
@@ -156,6 +156,7 @@ npm run build
 ### Backend Deployment Checks
 ```powershell
 cd backend
+npm run test:cache
 npm run test:deployment
 ```
 

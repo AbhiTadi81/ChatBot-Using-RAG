@@ -1,66 +1,34 @@
-const { createClient } = require('redis');
-const env = require('../config/environment');
+const { InMemoryRedis, DEFAULT_LIMITS } = require('./inMemoryRedis');
 
 const CACHE_PREFIX = 'knowora:cache:v1:user:';
 const DEFAULT_TTL_SECONDS = 30;
-let client;
-let connecting;
+const client = new InMemoryRedis(DEFAULT_LIMITS);
 let lastWarningAt = 0;
 
 const warnUnavailable = (error) => {
   if (Date.now() - lastWarningAt < 30000) return;
   lastWarningAt = Date.now();
-  console.warn('[Redis Cache] Cache unavailable; serving data from MongoDB:', error.message);
+  console.warn('[In-memory Cache] Cache operation failed; continuing without cached data:', error.message);
 };
 
-const connect = () => {
-  if (!env.REDIS_URL) return Promise.resolve(false);
-  if (!client) {
-    try {
-      client = createClient({
-        url: env.REDIS_URL,
-        disableOfflineQueue: true,
-        socket: {
-          connectTimeout: 3000,
-          reconnectStrategy: (retries) => Math.min(250 * (2 ** Math.min(retries, 7)), 30000)
-        }
-      });
-    } catch (error) {
-      warnUnavailable(error);
-      return Promise.resolve(false);
-    }
-    client.on('error', warnUnavailable);
-  }
-  if (client.isReady) return Promise.resolve(true);
-  if (!connecting && !client.isOpen) {
-    connecting = client.connect()
-      .then(() => true)
-      .catch((error) => {
-        warnUnavailable(error);
-        return false;
-      })
-      .finally(() => {
-        connecting = null;
-      });
-  }
-  return connecting || Promise.resolve(false);
-};
+const connect = async () => true;
 
 const get = async (key) => {
-  if (!client?.isReady) return null;
   try {
     const value = await client.get(key);
     return value === null ? null : JSON.parse(value);
   } catch (error) {
     warnUnavailable(error);
+    await client.del(key);
     return null;
   }
 };
 
 const set = async (key, value, ttlSeconds = DEFAULT_TTL_SECONDS) => {
-  if (!client?.isReady) return false;
   try {
-    await client.set(key, JSON.stringify(value), { EX: ttlSeconds });
+    const serialized = JSON.stringify(value);
+    if (serialized === undefined) return false;
+    await client.set(key, serialized, { EX: ttlSeconds });
     return true;
   } catch (error) {
     warnUnavailable(error);
@@ -71,7 +39,7 @@ const set = async (key, value, ttlSeconds = DEFAULT_TTL_SECONDS) => {
 const userKey = (userId, suffix) => `${CACHE_PREFIX}${userId}:${suffix}`;
 
 const invalidateUser = async (userId) => {
-  if (!client?.isReady || !userId) return;
+  if (!userId) return;
   try {
     const keys = [];
     for await (const key of client.scanIterator({
@@ -95,8 +63,7 @@ module.exports = {
   set,
   userKey,
   invalidateUser,
-  isReady: () => Boolean(client?.isReady),
-  close: async () => {
-    if (client?.isOpen) await client.quit();
-  }
+  isReady: () => true,
+  getStats: () => client.getStats(),
+  close: async () => {}
 };

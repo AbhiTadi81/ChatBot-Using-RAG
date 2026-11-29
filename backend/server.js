@@ -7,6 +7,8 @@ const conversationCleanupScheduler = require('./src/services/conversationCleanup
 const startServer = async () => {
   // Connect to MongoDB
   await connectDB();
+  await cacheService.connect();
+  console.log('[Cache] In-memory Redis-compatible cache ready (process-local).');
 
   const server = app.listen(env.PORT, '0.0.0.0', () => {
     console.log('==================================================');
@@ -16,7 +18,6 @@ const startServer = async () => {
   });
 
   conversationCleanupScheduler.start();
-  cacheService.connect();
 
   const shutdown = () => {
     console.log('Shutting down server gracefully...');
@@ -32,9 +33,9 @@ const startServer = async () => {
       }
       try {
         await cacheService.close();
-        console.log('Redis cache connection closed.');
+        console.log('[Cache] In-memory cache shutdown stats:', cacheService.getStats());
       } catch (err) {
-        console.error('Error closing Redis cache connection:', err.message);
+        console.error('Error reporting in-memory cache stats:', err.message);
       }
       process.exit(0);
     });

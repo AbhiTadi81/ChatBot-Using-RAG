@@ -80,7 +80,7 @@ if (env.NODE_ENV !== 'test') {
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Health Check Endpoints (Available at both /health and /api/health for Render/monitoring)
+// Health Check Endpoints for Render and external monitoring.
 const healthHandler = (req, res) => {
   const isDbConnected = mongoose.connection.readyState === 1;
   return res.status(isDbConnected ? 200 : 503).json({
@@ -89,6 +89,7 @@ const healthHandler = (req, res) => {
   });
 };
 
+app.get('/', healthHandler);
 app.get('/health', healthHandler);
 app.get('/api/health', healthHandler);
 

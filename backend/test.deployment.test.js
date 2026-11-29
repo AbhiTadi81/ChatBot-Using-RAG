@@ -35,6 +35,16 @@ test('health is unhealthy until MongoDB is connected', async () => {
   });
 });
 
+test('root responds with the backend health status', async () => {
+  const response = await fetch(`${baseUrl}/`);
+
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), {
+    status: 'unhealthy',
+    service: 'knowora-backend'
+  });
+});
+
 test('CORS allows configured Vercel previews and rejects other origins', async () => {
   const allowedOrigin = 'https://knowora-preview.vercel.app';
   const preflight = await fetch(`${baseUrl}/api/documents/upload`, {

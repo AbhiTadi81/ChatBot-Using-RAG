@@ -7,6 +7,7 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "test": "node test_backend.js",
+    "test:cache": "node --test src/services/inMemoryRedis.test.js src/services/cacheService.test.js",
     "test:deployment": "node --test test.deployment.test.js"
   },
   "dependencies": {
@@ -22,8 +23,7 @@
     "morgan": "^1.10.0",
     "multer": "^1.4.5-lts.1",
     "node-mailjet": "^6.0.6",
-    "nodemailer": "^10.6.0",
-    "redis": "^4.7.1"
+    "nodemailer": "^10.6.0"
   },
   "engines": {
     "node": ">=18.0.0"

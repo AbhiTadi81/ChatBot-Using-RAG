@@ -519,12 +519,6 @@ class ChatController {
    */
   async getConversationById(req, res, next) {
     try {
-      const cacheKey = cacheService.userKey(req.user._id, `conversation:${req.params.id}`);
-      const cachedConversation = await cacheService.get(cacheKey);
-      if (cachedConversation !== null) {
-        return sendSuccess(res, 200, 'Conversation loaded', cachedConversation);
-      }
-
       const conversation = await Conversation.findOne({
         _id: req.params.id,
         userId: req.user._id
@@ -542,7 +536,6 @@ class ChatController {
         conversation,
         messages
       };
-      await cacheService.set(cacheKey, result, 15);
       return sendSuccess(res, 200, 'Conversation loaded', result);
     } catch (error) {
       next(error);
