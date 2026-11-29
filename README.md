@@ -12,9 +12,9 @@ Browser (React 18 + Vite + Tailwind CSS :3000)
         ▼
 Node.js / Express API Gateway (:5000) ──── MongoDB + GridFS + BackgroundJob Queue
         │                                             ▲
-        │  Internal REST / SSE (/api/v1/*)            │  Claim / Stage Progress (/internal/*)
+        │  Internal REST / SSE (/api/v1/*)            │  Claim / Stage Progress / PDF Fetch (/internal/*)
         ▼                                             │
-Python FastAPI AI Service (:8000) ◄──────── Python Background Worker (job_worker)
+Python FastAPI AI Service (:8000) ─────── In-process BackgroundJob consumer
         │
         ├── Dense Vector Search    (BAAI/bge-m3, 1024-dim -> knowora-hybrid-dense, cosine)
         ├── Sparse Vector Search   (SPLADE++ MaskedLM    -> knowora-hybrid-sparse, dotproduct)
@@ -35,7 +35,7 @@ Process-local in-memory Redis-compatible cache (user-scoped, bounded; MongoDB re
 
 - **Frontend**: React 18, Vite 6, Tailwind CSS 3, React Router 6, Axios, Lucide Icons, React Markdown
 - **Backend API Gateway**: Node.js 18+, Express 4, Mongoose 8, MongoDB GridFS, JWT, Bcrypt, Multer, Nodemailer / Mailjet, bounded in-memory cache
-- **AI Microservice & Worker**: Python 3.10+, FastAPI, Uvicorn, Pydantic v2, PyTorch, Hugging Face Transformers (`BAAI/bge-m3`, `prithivida/Splade_PP_en_v1`, `BAAI/bge-reranker-v2-m3`), `tiktoken`, `langchain-text-splitters`, `rank-bm25`, PyPDF, PyMuPDF, Google GenAI SDK (`google-genai`), Pinecone SDK
+- **AI Microservice**: Python 3.10+, FastAPI with an in-process background job consumer, Uvicorn, Pydantic v2, PyTorch, Hugging Face Transformers (`BAAI/bge-m3`, `prithivida/Splade_PP_en_v1`, `BAAI/bge-reranker-v2-m3`), `tiktoken`, `langchain-text-splitters`, `rank-bm25`, PyPDF, PyMuPDF, Google GenAI SDK (`google-genai`), Pinecone SDK
 
 ---
 
@@ -54,7 +54,7 @@ Chatbot-RAG/
 │   ├── render.yaml
 │   ├── server.js
 │   └── test_backend.js
-├── ai-service/                # FastAPI Hybrid RAG microservice, background worker, scripts & tests
+├── ai-service/                # FastAPI Hybrid RAG service with in-process ingestion, scripts & tests
 │   ├── app/                   # Routes, core config/security, schemas, RAG services, utils, job_worker
 │   ├── evaluation/            # 6-configuration Hybrid RAG evaluation benchmark
 │   ├── scripts/               # Idempotent Pinecone dual-index migration CLI (migrate_pinecone_index.py)
@@ -87,35 +87,31 @@ Never commit real secrets to source control. Required keys include:
 
 - **Frontend**: `VITE_API_URL` (required; use the local example only for development)
 - **Backend**: `PORT`, `NODE_ENV`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `RESET_TOKEN_SECRET`, `FRONTEND_URL`, `AI_SERVICE_URL`, `AI_SERVICE_SECRET`, Mailjet/SMTP vars. Response caching is in-process; no Redis URL or separate service is needed.
-- **AI Service & Worker**: `PORT`, `PINECONE_API_KEY`, `PINECONE_INDEX_NAME` (`knowora-hybrid-dense`), `PINECONE_SPARSE_INDEX_NAME` (`knowora-hybrid-sparse`), `PINECONE_DENSE_DIMENSION` (`1024`), `DENSE_EMBEDDING_MODEL` (`BAAI/bge-m3`), `SPARSE_EMBEDDING_MODEL` (`prithivida/Splade_PP_en_v1`), `RERANKER_MODEL` (`BAAI/bge-reranker-v2-m3`), `RERANKER_PROVIDER` (`local` or `pinecone`), `GOOGLE_API_KEY`, `LLM_MODEL`, `AI_SERVICE_SECRET`; the background worker also requires `BACKEND_INTERNAL_URL`
+- **AI Service**: `PORT`, `NODE_ENV`, `PINECONE_API_KEY`, `PINECONE_INDEX_NAME` (`knowora-hybrid-dense`), `PINECONE_SPARSE_INDEX_NAME` (`knowora-hybrid-sparse`), `PINECONE_DENSE_DIMENSION` (`1024`), `DENSE_EMBEDDING_MODEL` (`BAAI/bge-m3`), `SPARSE_EMBEDDING_MODEL` (`prithivida/Splade_PP_en_v1`), `RERANKER_MODEL` (`BAAI/bge-reranker-v2-m3`), `RERANKER_PROVIDER` (`local` or `pinecone`), `GOOGLE_API_KEY`, `LLM_MODEL`, `AI_SERVICE_SECRET`, `BACKEND_INTERNAL_URL`
 
 ---
 
 ## Installation & Running Locally
 
-Ensure MongoDB is running locally (or `MONGODB_URI` points to MongoDB Atlas), then start all four processes:
+Ensure MongoDB is running locally (or `MONGODB_URI` points to MongoDB Atlas), then start the three application processes:
 
-### 1. AI Service (FastAPI)
+### 1. AI Service (FastAPI + in-process job consumer)
 ```powershell
 cd ai-service
 python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-### 2. AI Background Worker
-```powershell
-cd ai-service
-python -m app.workers.job_worker
-```
+Set `BACKEND_INTERNAL_URL` to the backend base URL (no `/api`) and `AI_SERVICE_SECRET` to the same secret used by the backend. The AI service starts its queue consumer when both are configured.
 
-### 3. Node.js Backend Gateway
+### 2. Node.js Backend Gateway
 ```powershell
 cd backend
 npm install
 npm start
 ```
 
-### 4. React Frontend
+### 3. React Frontend
 ```powershell
 cd frontend
 npm install
@@ -135,9 +131,10 @@ The backend health endpoints (`/`, `/health`, and `/api/health`) report `healthy
 
 1. **MongoDB Atlas**: Provision a cluster, configure database user + IP allowlist, and set `MONGODB_URI`.
 2. **Pinecone Serverless**: Create `knowora-hybrid-dense` (`1024` dimensions, `cosine`) and `knowora-hybrid-sparse` (`dotproduct`, sparse vector type) in `us-east-1`.
-3. **Render (Backend, AI Service, AI Worker)**:
-   - Configure the three services described in `backend/render.yaml` (`knowora-ai-service`, `knowora-backend`, `knowora-ai-worker`). Copy `backend/render.yaml` to repo root if deploying directly as a Render Blueprint, or configure each service directory (`backend/` and `ai-service/`) manually via Render Dashboard.
-   - Note: Running `BAAI/bge-m3`, `SPLADE++`, and `BAAI/bge-reranker-v2-m3` in-process requires >= 4 GB RAM (`pro`), or set `RERANKER_PROVIDER=pinecone` to use `standard` (2 GB RAM) for the AI web service.
+3. **Render (Backend and AI Service)**:
+   - Configure the two services described in `backend/render.yaml` (`knowora-backend` and `knowora-ai-service`). Copy `backend/render.yaml` to repo root if deploying directly as a Render Blueprint, or configure the two services manually via Render Dashboard.
+   - Set `BACKEND_INTERNAL_URL` on the AI service to the backend HTTPS base URL without `/api`; use the same `AI_SERVICE_SECRET` on both services.
+   - The AI web service also runs the queued ingestion consumer. Running `BAAI/bge-m3`, `SPLADE++`, and the local `BAAI/bge-reranker-v2-m3` in one process requires >= 4 GB RAM (`pro`); a lower-memory configuration can use `RERANKER_PROVIDER=pinecone`.
 4. **Vercel (Frontend)**: Deploy with Root Directory set to `frontend`, Build Command `npm run build`, Output Directory `dist`, SPA rewrites from `frontend/vercel.json`, and `VITE_API_URL` set to the HTTPS backend URL ending in `/api`. In Render, set `FRONTEND_URL` to the exact deployed Vercel origin and include any explicitly approved custom/preview origins in `ALLOWED_ORIGINS`. Never use a wildcard origin.
 
 The backend's Redis-compatible cache is in-process, bounded to 1,000 entries and approximately 16 MiB of serialized keys and values, with a 256 KiB per-entry limit and LRU eviction. Existing read-cache TTLs remain 10–15 seconds (30 seconds by default); full conversation histories are not cached. Cache statistics are available through the cache service and logged on graceful shutdown. Cache data is local to one process, is lost on restart, and is never the permanent source of truth; MongoDB remains authoritative. No `REDIS_URL` or external Redis service is required.
@@ -178,7 +175,7 @@ python -m pytest ai-service/tests/test_hybrid_rag.py ai-service/tests/test_conve
 ```
 
 ### Live End-to-End & Migration Verification
-- Live E2E suite (requires MongoDB, AI Service, Worker, Backend, and Frontend running):
+- Live E2E suite (requires MongoDB, AI Service with its in-process consumer, Backend, and Frontend running):
   ```powershell
   python ai-service/tests/test_e2e_journey.py
   ```

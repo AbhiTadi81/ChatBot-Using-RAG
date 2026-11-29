@@ -27,7 +27,7 @@ HEARTBEAT_INTERVAL_SECONDS = 60
 class BackgroundJobWorker:
     def __init__(self) -> None:
         is_prod = settings.NODE_ENV == "production"
-        self.backend_url = os.getenv("BACKEND_INTERNAL_URL", "").strip().rstrip("/")
+        self.backend_url = settings.BACKEND_INTERNAL_URL
         if not self.backend_url:
             raise RuntimeError(
                 "BACKEND_INTERNAL_URL is required for the AI background worker."
@@ -237,18 +237,27 @@ class BackgroundJobWorker:
             except asyncio.CancelledError:
                 pass
 
-    async def run(self) -> None:
+    async def _wait_for_next_poll(self, stop_event: Optional[asyncio.Event]) -> None:
+        if stop_event is None:
+            await asyncio.sleep(POLL_INTERVAL_SECONDS)
+            return
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=POLL_INTERVAL_SECONDS)
+        except asyncio.TimeoutError:
+            pass
+
+    async def run(self, stop_event: Optional[asyncio.Event] = None) -> None:
         logger.info("Polling MongoDB-backed jobs as %s", self.worker_id)
-        while True:
+        while stop_event is None or not stop_event.is_set():
             try:
                 job = await self._claim_job()
                 if job:
                     await self._run_job(job)
                 else:
-                    await asyncio.sleep(POLL_INTERVAL_SECONDS)
+                    await self._wait_for_next_poll(stop_event)
             except requests.RequestException:
                 logger.exception("Could not connect to the backend job API; retrying shortly")
-                await asyncio.sleep(POLL_INTERVAL_SECONDS)
+                await self._wait_for_next_poll(stop_event)
 
 
 async def main() -> None:

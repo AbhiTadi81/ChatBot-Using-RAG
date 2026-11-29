@@ -63,6 +63,7 @@ class Settings(BaseSettings):
 
     # Security
     AI_SERVICE_SECRET: str = os.getenv("AI_SERVICE_SECRET", "")
+    BACKEND_INTERNAL_URL: str = os.getenv("BACKEND_INTERNAL_URL", "").strip().rstrip("/")
 
     # Temporary parsing directory
     UPLOAD_DIR: str = os.getenv("UPLOAD_DIR", "uploads")
@@ -76,6 +77,8 @@ def validate_runtime_config() -> list[str]:
         errors.append("GOOGLE_API_KEY is missing.")
     if settings.NODE_ENV == "production" and not settings.AI_SERVICE_SECRET:
         errors.append("AI_SERVICE_SECRET is required in production.")
+    if settings.NODE_ENV == "production" and not settings.BACKEND_INTERNAL_URL:
+        errors.append("BACKEND_INTERNAL_URL is required in production for queued ingestion.")
     return errors
 
 
