@@ -1,6 +1,5 @@
 from fastapi import FastAPI, Depends
-from fastapi.middleware.cors import CORSMiddleware
-from app.core.config import settings
+from app.core.config import settings, validate_runtime_config
 from app.core.logging import logger
 from app.core.security import verify_service_secret
 from app.api.routes import health, documents, ingestion, chat
@@ -9,19 +8,6 @@ app = FastAPI(
     title=settings.PROJECT_NAME,
     description="Production-grade AI RAG Microservice powered by Pinecone and FastAPI",
     version="1.0.0"
-)
-
-# Configure CORS (never combine wildcard origin '*' with allow_credentials=True)
-origins = [o.strip().rstrip("/") for o in settings.ALLOWED_ORIGINS.split(",") if o.strip()]
-if not origins:
-    origins = ["*"]
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=origins,
-    allow_credentials=origins != ["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
 )
 
 # 1. Public Health Check Endpoint (Unauthenticated for Render/monitoring)
@@ -46,6 +32,15 @@ app.include_router(
 
 @app.on_event("startup")
 async def startup_event():
+    configuration_errors = validate_runtime_config()
+    if configuration_errors and settings.NODE_ENV == "production":
+        raise RuntimeError(
+            "AI service production configuration is incomplete: "
+            + "; ".join(configuration_errors)
+        )
+    for configuration_error in configuration_errors:
+        logger.warning(configuration_error)
+
     logger.info("==================================================")
     logger.info("   Knowora - RAG Microservice Started           ")
     logger.info(f"   Pinecone Index: {settings.PINECONE_INDEX_NAME}")

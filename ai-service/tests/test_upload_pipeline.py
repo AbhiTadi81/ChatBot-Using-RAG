@@ -23,7 +23,7 @@ import requests
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 AI_SERVICE_ROOT = Path(__file__).resolve().parents[1]
-BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:5000/api")
+TEST_API_BASE_URL = os.getenv("TEST_API_BASE_URL", "http://localhost:5000/api")
 MONGO_URI = os.getenv("MONGODB_URI", "mongodb://127.0.0.1:27017/beyond_rag_saas")
 
 
@@ -42,7 +42,7 @@ def _wait_for_doc_status(doc_id: str, headers: dict, timeout_s: float = 240.0) -
     deadline = time.perf_counter() + timeout_s
     last_payload: dict = {}
     while time.perf_counter() < deadline:
-        r = requests.get(f"{BACKEND_URL}/documents/{doc_id}/status", headers=headers, timeout=10)
+        r = requests.get(f"{TEST_API_BASE_URL}/documents/{doc_id}/status", headers=headers, timeout=10)
         assert r.status_code == 200, f"Status fetch failed: {r.text}"
         last_payload = r.json()["data"]
         st = last_payload["ingestionStatus"]
@@ -210,7 +210,7 @@ def main() -> int:
     print("=================================================================")
 
     # Connect MongoDB & verify services
-    assert requests.get(f"{BACKEND_URL}/health", timeout=5).status_code == 200
+    assert requests.get(f"{TEST_API_BASE_URL}/health", timeout=5).status_code == 200
     assert requests.get("http://127.0.0.1:8000/health", timeout=5).status_code == 200
 
     mongo_client = pymongo.MongoClient(MONGO_URI)
@@ -219,7 +219,7 @@ def main() -> int:
     # Case 14: Unauthenticated upload rejected cleanly with 401
     print("[Case 14] Unauthenticated upload rejection...")
     r_unauth = requests.post(
-        f"{BACKEND_URL}/documents/upload",
+        f"{TEST_API_BASE_URL}/documents/upload",
         files={"file": ("small.pdf", _make_pdf_bytes(["hello"]), "application/pdf")},
         timeout=10,
     )
@@ -230,7 +230,7 @@ def main() -> int:
     email = f"upload_test_{int(time.time())}@knowora.test"
     pwd = "UploadSecure2026!"
     r_reg = requests.post(
-        f"{BACKEND_URL}/auth/register",
+        f"{TEST_API_BASE_URL}/auth/register",
         json={"name": "Upload Tester", "email": email, "password": pwd, "confirmPassword": pwd},
         timeout=15,
     )
@@ -242,13 +242,13 @@ def main() -> int:
             if bcrypt.checkpw(str(c).encode(), otp_doc["otpHash"].encode()):
                 code = str(c)
                 break
-    r_ver = requests.post(f"{BACKEND_URL}/auth/verify-otp", json={"email": email, "otp": code}, timeout=10)
+    r_ver = requests.post(f"{TEST_API_BASE_URL}/auth/verify-otp", json={"email": email, "otp": code}, timeout=10)
     assert r_ver.status_code == 200
     token = r_ver.json()["data"]["token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     # Create active conversation
-    r_conv = requests.post(f"{BACKEND_URL}/chat/conversations", headers=headers, json={"title": "Upload Suite"}, timeout=10)
+    r_conv = requests.post(f"{TEST_API_BASE_URL}/chat/conversations", headers=headers, json={"title": "Upload Suite"}, timeout=10)
     assert r_conv.status_code == 201
     conv_id = r_conv.json()["data"]["_id"]
 
@@ -257,7 +257,7 @@ def main() -> int:
         # Case 4: Invalid non-PDF & spoofed header
         print("[Case 4] Invalid file & spoofed %PDF- header...")
         r_txt = requests.post(
-            f"{BACKEND_URL}/documents/upload",
+            f"{TEST_API_BASE_URL}/documents/upload",
             headers=headers,
             data={"conversationId": conv_id},
             files={"file": ("notes.txt", b"plain text", "text/plain")},
@@ -265,7 +265,7 @@ def main() -> int:
         )
         assert r_txt.status_code == 400
         r_spoof = requests.post(
-            f"{BACKEND_URL}/documents/upload",
+            f"{TEST_API_BASE_URL}/documents/upload",
             headers=headers,
             data={"conversationId": conv_id},
             files={"file": ("spoof.pdf", b"NOT_A_PDF", "application/pdf")},
@@ -277,7 +277,7 @@ def main() -> int:
         # Case 6: Empty PDF (0 bytes)
         print("[Case 6] Empty 0-byte PDF...")
         r_empty = requests.post(
-            f"{BACKEND_URL}/documents/upload",
+            f"{TEST_API_BASE_URL}/documents/upload",
             headers=headers,
             data={"conversationId": conv_id},
             files={"file": ("empty.pdf", b"", "application/pdf")},
@@ -290,7 +290,7 @@ def main() -> int:
         print("[Case 7] Oversized >25MB PDF...")
         oversized = b"%PDF-1.4\n" + (b"0" * (26 * 1024 * 1024))
         r_big = requests.post(
-            f"{BACKEND_URL}/documents/upload",
+            f"{TEST_API_BASE_URL}/documents/upload",
             headers=headers,
             data={"conversationId": conv_id},
             files={"file": ("too_big.pdf", oversized, "application/pdf")},
@@ -306,7 +306,7 @@ def main() -> int:
         ])
         t0 = time.perf_counter()
         r_up1 = requests.post(
-            f"{BACKEND_URL}/documents/upload",
+            f"{TEST_API_BASE_URL}/documents/upload",
             headers=headers,
             data={"conversationId": conv_id},
             files={"file": ("small_valid.pdf", small_pdf, "application/pdf")},
@@ -340,14 +340,14 @@ def main() -> int:
         second_pdf = _make_pdf_bytes(["Addendum Note XZ-42: Dual index rollback preserves legacy taskwell."])
 
         r_up2 = requests.post(
-            f"{BACKEND_URL}/documents/upload",
+            f"{TEST_API_BASE_URL}/documents/upload",
             headers=headers,
             data={"conversationId": conv_id},
             files={"file": ("large_20p.pdf", large_pdf, "application/pdf")},
             timeout=15,
         )
         r_up3 = requests.post(
-            f"{BACKEND_URL}/documents/upload",
+            f"{TEST_API_BASE_URL}/documents/upload",
             headers=headers,
             data={"conversationId": conv_id},
             files={"file": ("addendum.pdf", second_pdf, "application/pdf")},
@@ -369,7 +369,7 @@ def main() -> int:
         cits = []
         for _ in range(5):
             r_chat = requests.post(
-                f"{BACKEND_URL}/chat",
+                f"{TEST_API_BASE_URL}/chat",
                 headers=headers,
                 json={
                     "conversationId": conv_id,
@@ -391,7 +391,7 @@ def main() -> int:
         print("[Case 5] Corrupted PDF handling & GridFS file preservation...")
         corrupt_pdf = b"%PDF-1.4\n1 0 obj\n<<CORRUPTED_UNREADABLE_STREAM>>\n%%EOF"
         r_corrupt = requests.post(
-            f"{BACKEND_URL}/documents/upload",
+            f"{TEST_API_BASE_URL}/documents/upload",
             headers=headers,
             data={"conversationId": conv_id},
             files={"file": ("corrupt.pdf", corrupt_pdf, "application/pdf")},
@@ -439,10 +439,10 @@ def main() -> int:
 
         # Case 13: End conversation -> upload rejected cleanly with 409
         print("[Case 13] Upload rejected on ended conversation...")
-        r_end = requests.post(f"{BACKEND_URL}/chat/conversations/{conv_id}/end", headers=headers, timeout=10)
+        r_end = requests.post(f"{TEST_API_BASE_URL}/chat/conversations/{conv_id}/end", headers=headers, timeout=10)
         assert r_end.status_code in (200, 202)
         r_closed_up = requests.post(
-            f"{BACKEND_URL}/documents/upload",
+            f"{TEST_API_BASE_URL}/documents/upload",
             headers=headers,
             data={"conversationId": conv_id},
             files={"file": ("blocked.pdf", small_pdf, "application/pdf")},

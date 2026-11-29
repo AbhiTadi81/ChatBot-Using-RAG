@@ -12,7 +12,6 @@ const startServer = async () => {
     console.log('==================================================');
     console.log(`🚀 Knowora Gateway running on port ${env.PORT}`);
     console.log(`🌐 Environment: ${env.NODE_ENV}`);
-    console.log(`🤖 AI Microservice URL: ${env.AI_SERVICE_URL}`);
     console.log('==================================================');
   });
 

@@ -7,12 +7,12 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Optional
 from urllib.parse import urljoin
+from urllib.parse import urlparse
 
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 import requests
-from dotenv import dotenv_values
 
 from app.core.config import settings
 from app.core.conversation import conversation_namespace
@@ -26,28 +26,27 @@ HEARTBEAT_INTERVAL_SECONDS = 60
 
 class BackgroundJobWorker:
     def __init__(self) -> None:
-        backend_env_path = Path(__file__).resolve().parents[3] / "backend" / ".env"
-        backend_env = dotenv_values(backend_env_path) if backend_env_path.is_file() else {}
         is_prod = settings.NODE_ENV == "production"
-        default_backend_url = "" if is_prod else "http://127.0.0.1:5000"
-        self.backend_url = os.getenv("BACKEND_INTERNAL_URL", default_backend_url).strip().rstrip("/")
-        if is_prod and not self.backend_url:
+        self.backend_url = os.getenv("BACKEND_INTERNAL_URL", "").strip().rstrip("/")
+        if not self.backend_url:
             raise RuntimeError(
-                "BACKEND_INTERNAL_URL is required in production for the AI background worker."
+                "BACKEND_INTERNAL_URL is required for the AI background worker."
             )
-        if (
-            is_prod
-            and os.getenv("ALLOW_LOCALHOST_IN_PROD") != "true"
-            and any(host in self.backend_url.lower() for host in ("localhost", "127.0.0.1"))
+        parsed_backend_url = urlparse(self.backend_url)
+        if parsed_backend_url.scheme not in ("http", "https") or not parsed_backend_url.netloc:
+            raise RuntimeError("BACKEND_INTERNAL_URL must be a valid HTTP(S) URL.")
+        if is_prod and (
+            parsed_backend_url.scheme != "https"
+            or parsed_backend_url.hostname in ("localhost", "127.0.0.1", "::1")
         ):
             raise RuntimeError(
                 "BACKEND_INTERNAL_URL cannot target localhost/127.0.0.1 in production."
             )
-        self.service_secret = settings.AI_SERVICE_SECRET or backend_env.get("AI_SERVICE_SECRET", "")
+        self.service_secret = settings.AI_SERVICE_SECRET
         self.worker_id = f"{socket.gethostname()}-{os.getpid()}"
         if not self.service_secret:
             raise RuntimeError(
-                "AI_SERVICE_SECRET is required to run the worker. Set it in ai-service/.env or backend/.env."
+                "AI_SERVICE_SECRET is required to run the worker."
             )
 
     def _backend_request(self, method: str, path: str, **kwargs: Any) -> requests.Response:

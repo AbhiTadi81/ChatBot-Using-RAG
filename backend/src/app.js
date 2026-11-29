@@ -14,7 +14,6 @@ const conversationRoutes = require('./routes/conversationRoutes');
 const documentRoutes = require('./routes/documentRoutes');
 const userRoutes = require('./routes/userRoutes');
 const internalRoutes = require('./routes/internalRoutes');
-const cacheService = require('./services/cacheService');
 
 const app = express();
 
@@ -46,15 +45,6 @@ const isOriginAllowed = (origin, allowedList, nodeEnv) => {
       return new RegExp(pattern).test(normalizedOrigin);
     }
 
-    // Scope Vercel preview domains ONLY to the configured project prefix
-    if (allowed.endsWith('.vercel.app')) {
-      const projectName = allowed.replace(/^https?:\/\//, '').replace(/\.vercel\.app$/, '');
-      if (projectName) {
-        const previewRegex = new RegExp(`^https://${escapeRegex(projectName)}-[a-z0-9-]+\\.vercel\\.app$`);
-        if (previewRegex.test(normalizedOrigin)) return true;
-      }
-    }
-
     return false;
   });
 };
@@ -74,7 +64,7 @@ app.use(
       corsErr.expose = true;
       return callback(corsErr);
     },
-    credentials: true,
+    credentials: false,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'x-service-secret', 'Cache-Control', 'Accept'],
     optionsSuccessStatus: 204
@@ -93,18 +83,10 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // Health Check Endpoints (Available at both /health and /api/health for Render/monitoring)
 const healthHandler = (req, res) => {
   const isDbConnected = mongoose.connection.readyState === 1;
-
-  const payload = {
-    status: isDbConnected ? 'healthy' : 'degraded',
-    service: 'backend',
-    environment: env.NODE_ENV,
-    database: isDbConnected ? 'connected' : 'disconnected',
-    cache: cacheService.isReady() ? 'connected' : 'bypassed',
-    uptime: Math.floor(process.uptime()),
-    timestamp: new Date().toISOString()
-  };
-
-  return res.status(isDbConnected ? 200 : 503).json(payload);
+  return res.status(isDbConnected ? 200 : 503).json({
+    status: isDbConnected ? 'healthy' : 'unhealthy',
+    service: 'knowora-backend'
+  });
 };
 
 app.get('/health', healthHandler);

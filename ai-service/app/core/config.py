@@ -1,7 +1,6 @@
 import os
 from pathlib import Path
-from typing import Optional
-from pydantic import ConfigDict, model_validator
+from pydantic import ConfigDict
 from pydantic_settings import BaseSettings
 from dotenv import load_dotenv
 
@@ -23,26 +22,16 @@ class Settings(BaseSettings):
 
     PROJECT_NAME: str = "Knowora - Hybrid RAG Service"
     API_V1_STR: str = "/api/v1"
-    AI_SERVICE_PORT: Optional[int] = None
     PORT: int = 8000
 
-    @model_validator(mode="after")
-    def _resolve_service_port(self):
-        if self.AI_SERVICE_PORT and not os.getenv("RENDER"):
-            self.PORT = int(self.AI_SERVICE_PORT)
-        return self
     NODE_ENV: str = os.getenv("NODE_ENV", "development")
-    ALLOWED_ORIGINS: str = os.getenv("ALLOWED_ORIGINS", "*")
 
     # Pinecone Vector Database (Dual Serverless Hybrid Setup + Legacy Preservation)
     PINECONE_API_KEY: str = os.getenv("PINECONE_API_KEY", "")
     PINECONE_REGION: str = os.getenv("PINECONE_REGION", "us-east-1")
     PINECONE_INDEX_NAME: str = os.getenv("PINECONE_INDEX_NAME", "knowora-hybrid-dense")
     PINECONE_SPARSE_INDEX_NAME: str = os.getenv("PINECONE_SPARSE_INDEX_NAME", "knowora-hybrid-sparse")
-    PINECONE_DENSE_DIMENSION: int = int(
-        os.getenv("PINECONE_DENSE_DIMENSION", os.getenv("PINECONE_DIMENSION", "1024"))
-    )
-    PINECONE_DIMENSION: int = PINECONE_DENSE_DIMENSION
+    PINECONE_DENSE_DIMENSION: int = int(os.getenv("PINECONE_DENSE_DIMENSION", "1024"))
     PINECONE_METRIC: str = os.getenv("PINECONE_METRIC", "cosine")
 
     # Hybrid RAG Models

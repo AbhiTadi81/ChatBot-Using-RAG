@@ -1,53 +1,11 @@
 import axios from 'axios';
+import { resolveApiConfig } from '../config/api';
 
 const RAW_ENV_URL = (import.meta.env.VITE_API_URL || '').trim();
-const IS_PROD = import.meta.env.PROD;
-const LOCALHOST_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i;
-
-const resolveApiConfig = () => {
-  if (!RAW_ENV_URL) {
-    if (IS_PROD) {
-      return {
-        baseURL: '',
-        configError:
-          'Frontend API URL is not configured (VITE_API_URL). Configure VITE_API_URL in Vercel Environment Variables and redeploy.'
-      };
-    }
-    return { baseURL: '/api', configError: '' };
-  }
-
-  const normalized = RAW_ENV_URL.replace(/\/+$/, '');
-
-  if (IS_PROD && LOCALHOST_REGEX.test(normalized)) {
-    return {
-      baseURL: '',
-      configError:
-        'Invalid production configuration: VITE_API_URL cannot point to localhost in a deployed build. Update VITE_API_URL in Vercel Environment Variables to your public HTTPS backend URL and redeploy.'
-    };
-  }
-
-  if (normalized === '/api' || normalized.startsWith('/')) {
-    return { baseURL: normalized || '/api', configError: '' };
-  }
-
-  try {
-    const parsed = new URL(normalized);
-    if (parsed.pathname === '' || parsed.pathname === '/') {
-      parsed.pathname = '/api';
-    }
-    return {
-      baseURL: parsed.toString().replace(/\/+$/, ''),
-      configError: ''
-    };
-  } catch {
-    return {
-      baseURL: '',
-      configError: `Invalid VITE_API_URL format: "${RAW_ENV_URL}". Expected an https:// URL ending in /api.`
-    };
-  }
-};
-
-const { baseURL: API_BASE_URL, configError: API_CONFIG_ERROR } = resolveApiConfig();
+const { baseURL: API_BASE_URL, configError: API_CONFIG_ERROR } = resolveApiConfig(
+  RAW_ENV_URL,
+  import.meta.env.PROD
+);
 
 if (API_CONFIG_ERROR) {
   console.error(`[Knowora Config Error] ${API_CONFIG_ERROR}`);

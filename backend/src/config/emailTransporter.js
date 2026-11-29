@@ -17,19 +17,7 @@ const maskEmail = (email) => {
 };
 
 // 1. Initialize Nodemailer SMTP if configured
-if (env.EMAIL_SERVICE === 'gmail' || (env.SMTP_USER && env.SMTP_USER.endsWith('@gmail.com'))) {
-  smtpTransporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-      user: env.SMTP_USER,
-      pass: env.SMTP_PASSWORD
-    },
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
-    socketTimeout: 15000
-  });
-  activeProvider = 'Gmail SMTP';
-} else if (env.SMTP_HOST) {
+if (env.SMTP_HOST) {
   smtpTransporter = nodemailer.createTransport({
     host: env.SMTP_HOST,
     port: env.SMTP_PORT,
@@ -46,11 +34,11 @@ if (env.EMAIL_SERVICE === 'gmail' || (env.SMTP_USER && env.SMTP_USER.endsWith('@
 }
 
 // 2. Initialize official Mailjet client if credentials exist
-if (env.MAILJET_API_KEY && env.MAILJET_SECRET_KEY) {
+if (env.MAILJET_API_KEY && env.MAILJET_API_SECRET) {
   try {
     mailjetClient = new Mailjet({
       apiKey: env.MAILJET_API_KEY,
-      apiSecret: env.MAILJET_SECRET_KEY
+      apiSecret: env.MAILJET_API_SECRET
     });
     if (!activeProvider) {
       activeProvider = 'Mailjet API';
@@ -63,7 +51,7 @@ if (env.MAILJET_API_KEY && env.MAILJET_SECRET_KEY) {
         secure: false,
         auth: {
           user: env.MAILJET_API_KEY,
-          pass: env.MAILJET_SECRET_KEY
+          pass: env.MAILJET_API_SECRET
         },
         connectionTimeout: 10000,
         greetingTimeout: 10000,

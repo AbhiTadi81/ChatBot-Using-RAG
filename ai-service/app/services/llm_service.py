@@ -9,6 +9,10 @@ class LLMService:
         self._model_name = settings.LLM_MODEL or "models/gemini-3.8-flash"
         self._init_gemini()
 
+    @property
+    def is_ready(self) -> bool:
+        return self._gemini_model is not None
+
     def _init_gemini(self):
         if settings.GOOGLE_API_KEY:
             try:

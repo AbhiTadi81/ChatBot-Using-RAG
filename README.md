@@ -81,13 +81,13 @@ Chatbot-RAG/
 
 ## Environment Setup
 
-Root `.env` provides unified configuration across all services cleanly (with `PORT=5000` for Express and `AI_SERVICE_PORT=8000` for FastAPI). Each service directory also includes a `.env.example` template for standalone service deployment.
+The backend and AI service load ignored `.env` files from their service directory or the repository root; each service directory includes a `.env.example` template. The frontend reads only `VITE_API_URL`. For local frontend development, copy `frontend/.env.development.example` to `frontend/.env.development`; production must receive `VITE_API_URL` from Vercel's environment settings.
 
 Never commit real secrets to source control. Required keys include:
 
-- **Frontend**: `VITE_API_URL` (default `http://localhost:5000/api`)
+- **Frontend**: `VITE_API_URL` (required; use the local example only for development)
 - **Backend**: `PORT`, `NODE_ENV`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `RESET_TOKEN_SECRET`, `FRONTEND_URL`, `AI_SERVICE_URL`, `AI_SERVICE_SECRET`, Mailjet/SMTP vars, optional `REDIS_URL`
-- **AI Service & Worker**: `AI_SERVICE_PORT` / `PORT`, `PINECONE_API_KEY`, `PINECONE_INDEX_NAME` (`knowora-hybrid-dense`), `PINECONE_SPARSE_INDEX_NAME` (`knowora-hybrid-sparse`), `PINECONE_DENSE_DIMENSION` (`1024`), `DENSE_EMBEDDING_MODEL` (`BAAI/bge-m3`), `SPARSE_EMBEDDING_MODEL` (`prithivida/Splade_PP_en_v1`), `RERANKER_MODEL` (`BAAI/bge-reranker-v2-m3`), `RERANKER_PROVIDER` (`local` or `pinecone`), `GOOGLE_API_KEY`, `LLM_MODEL`, `AI_SERVICE_SECRET`, `BACKEND_INTERNAL_URL`
+- **AI Service & Worker**: `PORT`, `PINECONE_API_KEY`, `PINECONE_INDEX_NAME` (`knowora-hybrid-dense`), `PINECONE_SPARSE_INDEX_NAME` (`knowora-hybrid-sparse`), `PINECONE_DENSE_DIMENSION` (`1024`), `DENSE_EMBEDDING_MODEL` (`BAAI/bge-m3`), `SPARSE_EMBEDDING_MODEL` (`prithivida/Splade_PP_en_v1`), `RERANKER_MODEL` (`BAAI/bge-reranker-v2-m3`), `RERANKER_PROVIDER` (`local` or `pinecone`), `GOOGLE_API_KEY`, `LLM_MODEL`, `AI_SERVICE_SECRET`; the background worker also requires `BACKEND_INTERNAL_URL`
 
 ---
 
@@ -99,7 +99,7 @@ Ensure MongoDB is running locally (or `MONGODB_URI` points to MongoDB Atlas), th
 ```powershell
 cd ai-service
 python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
 ### 2. AI Background Worker
@@ -127,6 +127,8 @@ Application endpoints when running locally:
 - Backend Health: `http://localhost:5000/api/health`
 - AI Service Health & Docs: `http://localhost:8000/health` and `http://localhost:8000/docs`
 
+The backend health endpoint reports `healthy` only after MongoDB is connected. The AI health endpoint reports `unhealthy` until its vector indexes and LLM configuration are available. AI API routes are service-to-service and are not CORS-enabled for browser access.
+
 ---
 
 ## Production Deployment Overview
@@ -136,7 +138,9 @@ Application endpoints when running locally:
 3. **Render (Backend, AI Service, AI Worker)**:
    - Configure the three services described in `backend/render.yaml` (`knowora-ai-service`, `knowora-backend`, `knowora-ai-worker`). Copy `backend/render.yaml` to repo root if deploying directly as a Render Blueprint, or configure each service directory (`backend/` and `ai-service/`) manually via Render Dashboard.
    - Note: Running `BAAI/bge-m3`, `SPLADE++`, and `BAAI/bge-reranker-v2-m3` in-process requires >= 4 GB RAM (`pro`), or set `RERANKER_PROVIDER=pinecone` to use `standard` (2 GB RAM) for the AI web service.
-4. **Vercel (Frontend)**: Deploy with Root Directory set to `frontend`, Build Command `npm run build`, Output Directory `dist`, SPA rewrites from `frontend/vercel.json`, and `VITE_API_URL` set to your deployed backend `/api` URL.
+4. **Vercel (Frontend)**: Deploy with Root Directory set to `frontend`, Build Command `npm run build`, Output Directory `dist`, SPA rewrites from `frontend/vercel.json`, and `VITE_API_URL` set to the HTTPS backend URL ending in `/api`. In Render, set `FRONTEND_URL` to the exact deployed Vercel origin and include any explicitly approved custom/preview origins in `ALLOWED_ORIGINS`. Never use a wildcard origin.
+
+Do not set `REDIS_URL` unless a reachable Redis-compatible service has been provisioned. The backend safely bypasses caching when it is unset.
 
 ---
 
@@ -145,7 +149,19 @@ Application endpoints when running locally:
 ### Frontend Production Build
 ```powershell
 cd frontend
+npm test
 npm run build
+```
+
+### Backend Deployment Checks
+```powershell
+cd backend
+npm run test:deployment
+```
+
+### AI Service Focused Tests
+```powershell
+python -m pytest -q ai-service/tests/test_health.py ai-service/tests/test_hybrid_rag.py ai-service/tests/test_conversation_isolation.py
 ```
 
 ### Backend Integration Tests

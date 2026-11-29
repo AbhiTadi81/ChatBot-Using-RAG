@@ -72,7 +72,7 @@ services:
     rootDir: backend
     plan: free
     region: oregon
-    buildCommand: npm install --production
+    buildCommand: npm ci --omit=dev
     startCommand: node server.js
     healthCheckPath: /health
     autoDeploy: true

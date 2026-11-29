@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node test_backend.js"
+    "test": "node test_backend.js",
+    "test:deployment": "node --test test.deployment.test.js"
   },
   "dependencies": {
     "axios": "^1.7.9",

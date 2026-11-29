@@ -90,8 +90,8 @@ class MailService {
   async sendEmail({ toEmail, toName, subject, htmlContent, textContent, workflow = 'Authentication' }) {
     const timestamp = new Date().toISOString();
     const maskedTo = maskEmail(toEmail);
-    const senderEmail = env.SMTP_FROM || env.MAILJET_SENDER_EMAIL || 'noreply@beyondintelligence.ai';
-    const senderName = env.MAILJET_SENDER_NAME || 'Knowora Platform';
+    const senderEmail = env.SMTP_FROM || env.MAILJET_SENDER_EMAIL;
+    const senderName = env.MAILJET_SENDER_NAME;
 
     console.log(`\n================ EMAIL DELIVERY ATTEMPT ================`);
     console.log(`Workflow:  ${workflow}`);
@@ -106,7 +106,7 @@ class MailService {
 
     // 1. Primary Strategy: Try SMTP (Nodemailer)
     if (smtpTransporter) {
-      providerName = env.EMAIL_SERVICE === 'gmail' ? 'Gmail SMTP' : (env.SMTP_HOST ? 'SMTP' : 'Mailjet SMTP');
+      providerName = env.SMTP_HOST ? 'SMTP' : 'Mailjet SMTP';
       try {
         const info = await smtpTransporter.sendMail({
           from: `"${senderName}" <${senderEmail}>`,

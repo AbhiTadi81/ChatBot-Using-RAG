@@ -188,7 +188,7 @@ def main() -> int:
     parser.add_argument(
         "--backend-url",
         type=str,
-        default=os.getenv("BACKEND_INTERNAL_URL", "http://127.0.0.1:5000"),
+        default=os.getenv("BACKEND_INTERNAL_URL", ""),
         help="Node.js backend internal base URL",
     )
     parser.add_argument(
@@ -198,6 +198,10 @@ def main() -> int:
         help="Shared x-internal-secret header value",
     )
     args = parser.parse_args()
+
+    if not args.backend_url:
+        logger.error("BACKEND_INTERNAL_URL or --backend-url is required.")
+        return 1
 
     if args.ensure_indexes or args.dry_run:
         ensure_dual_indexes(dry_run=args.dry_run)
