@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resolveApiConfig } from './api.js';
+import { buildApiUrl, buildEndpointPath, resolveApiConfig } from './api.js';
 
 test('requires a configured API URL', () => {
   assert.match(resolveApiConfig('', true).configError, /VITE_API_URL/);
@@ -23,5 +23,20 @@ test('allows an explicit HTTP localhost URL in development', () => {
   assert.equal(
     resolveApiConfig('http://localhost:5000/api', false).baseURL,
     'http://localhost:5000/api'
+  );
+});
+
+test('normalizes endpoint paths, collapses duplicate /api, and rejects invalid segments', () => {
+  assert.equal(
+    buildApiUrl('https://api.example.test/api', '/api/auth/login'),
+    'https://api.example.test/api/auth/login'
+  );
+  assert.equal(
+    buildEndpointPath('https://api.example.test/api', 'chat/stream'),
+    '/chat/stream'
+  );
+  assert.throws(
+    () => buildEndpointPath('https://api.example.test/api', '/conversations/undefined'),
+    /Invalid API endpoint path/
   );
 });

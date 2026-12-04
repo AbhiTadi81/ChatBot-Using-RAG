@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { resolveApiConfig } from '../config/api';
+import { buildEndpointPath, resolveApiConfig } from '../config/api';
 
 const RAW_ENV_URL = (import.meta.env.VITE_API_URL || '').trim();
 const { baseURL: API_BASE_URL, configError: API_CONFIG_ERROR } = resolveApiConfig(
@@ -10,18 +10,6 @@ const { baseURL: API_BASE_URL, configError: API_CONFIG_ERROR } = resolveApiConfi
 if (API_CONFIG_ERROR) {
   console.error(`[Knowora Config Error] ${API_CONFIG_ERROR}`);
 }
-
-const buildEndpointPath = (rawPath = '') => {
-  const path = String(rawPath).trim();
-  if (!path || /(^|\/)(undefined|null)(\/|$)/i.test(path)) {
-    throw new Error(`Invalid API endpoint path: "${path}"`);
-  }
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  if (API_BASE_URL.endsWith('/api') && (normalizedPath === '/api' || normalizedPath.startsWith('/api/'))) {
-    return normalizedPath.slice(4) || '/';
-  }
-  return normalizedPath;
-};
 
 const formatApiError = (error, targetUrl = API_BASE_URL) => {
   if (API_CONFIG_ERROR) {
@@ -65,7 +53,7 @@ api.interceptors.request.use(
     }
 
     if (config.url && !/^https?:\/\//i.test(config.url)) {
-      config.url = buildEndpointPath(config.url);
+      config.url = buildEndpointPath(API_BASE_URL, config.url);
     }
 
     const token = localStorage.getItem('beyond_token');

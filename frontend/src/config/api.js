@@ -41,3 +41,24 @@ export const resolveApiConfig = (rawUrl, isProduction) => {
     };
   }
 };
+
+export const buildEndpointPath = (baseURL = '', rawPath = '') => {
+  const path = String(rawPath).trim();
+  if (!path || /(^|\/)(undefined|null)(\/|$)/i.test(path)) {
+    throw new Error(`Invalid API endpoint path: "${path}"`);
+  }
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  if (
+    String(baseURL).replace(/\/+$/, '').endsWith('/api') &&
+    (normalizedPath === '/api' || normalizedPath.startsWith('/api/'))
+  ) {
+    return normalizedPath.slice(4) || '/';
+  }
+  return normalizedPath;
+};
+
+export const buildApiUrl = (baseURL = '', rawPath = '') => {
+  const cleanBase = String(baseURL).trim().replace(/\/+$/, '');
+  const endpointPath = buildEndpointPath(cleanBase, rawPath);
+  return `${cleanBase}${endpointPath}`;
+};

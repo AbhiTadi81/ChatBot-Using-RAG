@@ -27,7 +27,7 @@ const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const isOriginAllowed = (origin, allowedList, nodeEnv) => {
   if (!origin) return true;
-  const normalizedOrigin = origin.replace(/\/+$/, '');
+  const normalizedOrigin = origin.trim().replace(/\/+$/, '').toLowerCase();
 
   if (nodeEnv !== 'production') {
     if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(normalizedOrigin)) {
@@ -36,12 +36,13 @@ const isOriginAllowed = (origin, allowedList, nodeEnv) => {
   }
 
   return allowedList.some((allowed) => {
-    if (!allowed || allowed === '*') return false;
-    if (allowed === normalizedOrigin) return true;
+    const candidate = String(allowed || '').trim().replace(/\/+$/, '').toLowerCase();
+    if (!candidate || candidate === '*') return false;
+    if (candidate === normalizedOrigin) return true;
 
     // Explicit wildcard pattern in ALLOWED_ORIGINS (e.g. https://knowora-*.vercel.app)
-    if (allowed.includes('*')) {
-      const pattern = `^${allowed.split('*').map(escapeRegex).join('[a-zA-Z0-9-]+')}$`;
+    if (candidate.includes('*')) {
+      const pattern = `^${candidate.split('*').map(escapeRegex).join('[a-z0-9-]+')}$`;
       return new RegExp(pattern).test(normalizedOrigin);
     }
 

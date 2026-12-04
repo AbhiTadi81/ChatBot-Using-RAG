@@ -107,6 +107,7 @@ module.exports = {
   ALLOWED_ORIGINS: allowedOrigins,
   AI_SERVICE_URL,
   AI_SERVICE_SECRET: process.env.AI_SERVICE_SECRET || '',
+  REDIS_URL: process.env.REDIS_URL || '',
   CONVERSATION_INACTIVITY_HOURS: Math.max(
     1,
     parseInt(process.env.CONVERSATION_INACTIVITY_HOURS || '24', 10)

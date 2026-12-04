@@ -399,6 +399,16 @@ export const ChatProvider = ({ children }) => {
         setConversations((prev) => [targetConversation, ...prev]);
       } catch (error) {
         console.error('Failed to create conversation:', error);
+        setMessages((prev) => [
+          ...prev,
+          {
+            _id: `temp_err_${Date.now()}`,
+            role: 'assistant',
+            content: `⚠️ Could not start conversation: ${error.message || 'Backend connection failed.'}`,
+            sources: [],
+            createdAt: new Date().toISOString()
+          }
+        ]);
         return;
       }
     }

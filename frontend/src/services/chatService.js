@@ -1,4 +1,5 @@
 import api, { API_BASE_URL, API_CONFIG_ERROR, formatApiError } from './api';
+import { buildApiUrl } from '../config/api';
 
 export const chatService = {
   async getConversations() {
@@ -60,7 +61,7 @@ export const chatService = {
         );
       }
 
-      const streamUrl = `${API_BASE_URL.replace(/\/+$/, '')}/chat/stream`;
+      const streamUrl = buildApiUrl(API_BASE_URL, '/chat/stream');
       const response = await fetch(streamUrl, {
         method: 'POST',
         headers: {
